@@ -1,0 +1,22 @@
+{
+	"required": true,
+	"package": "net.nightfall.client.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"MinecraftMixin",
+		"MinecraftAccessor",
+		"MultiPlayerGameModeAccessor",
+		"FishingHookAccessor",
+		"KeyboardHandlerMixin",
+		"ConnectionMixin",
+		"MouseHandlerMixin",
+		"CameraMixin",
+		"FogRendererMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

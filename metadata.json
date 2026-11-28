@@ -1,0 +1,6 @@
+{
+  "name": "NIGHTFALL Client",
+  "description": "NIGHTFALL Fabric 26.3 Minecraft client mod featuring ClickGUI, Lunar-inspired Settings, Music Player, and customizable HUD.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
