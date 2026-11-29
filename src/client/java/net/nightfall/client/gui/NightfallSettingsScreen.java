@@ -19,6 +19,7 @@ import java.util.List;
 public class NightfallSettingsScreen extends Screen {
 	private enum Section {
 		GENERAL("General"),
+		CUSTOMIZATION("Customization"),
 		PERFORMANCE("Performance"),
 		GRAPHICS("Graphics"),
 		CONTROLS("Controls"),
@@ -63,6 +64,7 @@ public class NightfallSettingsScreen extends Screen {
 		NightfallClient client = NightfallClient.getInstance();
 		NightfallSettingsState cfg = client.getSettingsState();
 		ThemeManager.ThemePreset theme = client.getThemeManager().getActiveTheme();
+		int cornerR = Math.max(0, Math.min(14, cfg.cornerRadius));
 
 		float anim = Math.min(1f, (System.currentTimeMillis() - openedAtMs) / 140f);
 		int x = px();
@@ -70,13 +72,13 @@ public class NightfallSettingsScreen extends Screen {
 		int w = pw();
 		int h = ph();
 
-		RenderUtils.drawGlowPanel(g, x, y, w, h, 10, theme.background(), theme.accent(), theme.accentGlow(), cfg.purpleGlow);
+		RenderUtils.drawGlowPanel(g, x, y, w, h, cornerR, theme.background(), theme.accent(), theme.accentGlow(), cfg.purpleGlow);
 
 		// Header
-		RenderUtils.drawRoundedRect(g, x + 1, y + 1, w - 2, 38, 9, theme.panel());
+		RenderUtils.drawRoundedRect(g, x + 1, y + 1, w - 2, 38, Math.max(0, cornerR - 1), theme.panel());
 		g.horizontalLine(x + 8, x + w - 9, y + 39, RenderUtils.withAlpha(theme.border(), 180));
 		RenderUtils.drawCrescentLogo(g, x + 22, y + 19, 9, theme.accent(), theme.panel());
-		g.text(this.font, "NIGHTFALL Settings", x + 38, y + 15, theme.textPrimary(), false);
+		g.text(this.font, cfg.watermarkText + " Settings", x + 38, y + 15, theme.textPrimary(), false);
 
 		String hintText = "Press [*] or " + KeybindManager.formatKeyName(client.getKeybindManager().getSettingsKey()) + " to open Settings";
 		int hintW = this.font.width(hintText) + 16;
@@ -97,7 +99,7 @@ public class NightfallSettingsScreen extends Screen {
 		int sideX = centerX + centerW + 6;
 
 		// Left Sidebar
-		RenderUtils.drawRoundedRect(g, navX, bodyY, navW, bodyH, 7, theme.panel());
+		RenderUtils.drawRoundedRect(g, navX, bodyY, navW, bodyH, Math.max(2, cornerR - 2), theme.panel());
 		int ny = bodyY + 8;
 		for (Section s : Section.values()) {
 			boolean active = s == activeSection;
@@ -110,7 +112,7 @@ public class NightfallSettingsScreen extends Screen {
 		}
 
 		// Center Settings List
-		RenderUtils.drawRoundedRect(g, centerX, bodyY, centerW, bodyH, 7, theme.panel());
+		RenderUtils.drawRoundedRect(g, centerX, bodyY, centerW, bodyH, Math.max(2, cornerR - 2), theme.panel());
 		g.text(this.font, activeSection.label + " Settings", centerX + 12, bodyY + 10, theme.textPrimary(), false);
 		g.horizontalLine(centerX + 10, centerX + centerW - 10, bodyY + 24, RenderUtils.withAlpha(theme.border(), 150));
 
@@ -127,19 +129,31 @@ public class NightfallSettingsScreen extends Screen {
 		g.disableScissor();
 
 		// Right Brand & Action Card
-		RenderUtils.drawRoundedRect(g, sideX, bodyY, sideCardW, bodyH, 7, theme.panel());
+		RenderUtils.drawRoundedRect(g, sideX, bodyY, sideCardW, bodyH, Math.max(2, cornerR - 2), theme.panel());
 		int previewH = bodyH - 58;
-		RenderUtils.drawRoundedRect(g, sideX + 8, bodyY + 8, sideCardW - 16, previewH, 6, 0xFF0A0714);
-		RenderUtils.drawRoundedOutline(g, sideX + 8, bodyY + 8, sideCardW - 16, previewH, 6, RenderUtils.withAlpha(theme.accent(), 140));
+		RenderUtils.drawRoundedRect(g, sideX + 8, bodyY + 8, sideCardW - 16, previewH, Math.max(2, cornerR - 3), 0xFF0A0714);
+		RenderUtils.drawRoundedOutline(g, sideX + 8, bodyY + 8, sideCardW - 16, previewH, Math.max(2, cornerR - 3), RenderUtils.withAlpha(theme.accent(), 170));
 
 		if (activeSection == Section.HUD_CROSSHAIR) {
 			g.centeredText(this.font, "Crosshair Preview", sideX + sideCardW / 2, bodyY + 18, theme.textMuted());
 			int cx = sideX + sideCardW / 2;
 			int cy = bodyY + 8 + previewH / 2;
 			drawCrosshairPreview(g, cx, cy, cfg);
+		} else if (activeSection == Section.CUSTOMIZATION) {
+			g.centeredText(this.font, "Client Look Preview", sideX + sideCardW / 2, bodyY + 18, theme.textMuted());
+			int pxMini = sideX + 18;
+			int pyMini = bodyY + 36;
+			int pwMini = sideCardW - 36;
+			RenderUtils.drawGlowPanel(g, pxMini, pyMini, pwMini, 74, Math.max(0, cornerR / 2), theme.panel(), theme.accent(), theme.accentGlow(), cfg.purpleGlow);
+			g.text(this.font, cfg.watermarkText, pxMini + 8, pyMini + 8, theme.textPrimary(), false);
+			g.text(this.font, "KillAura", pxMini + pwMini - 46, pyMini + 28, theme.textPrimary(), false);
+			g.text(this.font, "Sprint", pxMini + pwMini - 38, pyMini + 40, theme.cyanAccent(), false);
+			g.fill(pxMini + pwMini - 4, pyMini + 27, pxMini + pwMini - 2, pyMini + 51, theme.accent());
+			g.centeredText(this.font, "Opacity " + Math.round(cfg.panelOpacity * 100) + "% | R=" + cfg.cornerRadius + "px", sideX + sideCardW / 2, pyMini + 92, theme.cyanAccent());
+			g.centeredText(this.font, cfg.arrayListStyle, sideX + sideCardW / 2, pyMini + 106, theme.textMuted());
 		} else {
 			RenderUtils.drawCrescentLogo(g, sideX + sideCardW / 2, bodyY + 56, 24, theme.accent(), 0xFF0A0714);
-			g.centeredText(this.font, "NIGHTFALL", sideX + sideCardW / 2, bodyY + 94, theme.textPrimary());
+			g.centeredText(this.font, cfg.watermarkText, sideX + sideCardW / 2, bodyY + 94, theme.textPrimary());
 			g.centeredText(this.font, "Fabric 26.3 Client", sideX + sideCardW / 2, bodyY + 108, theme.textMuted());
 			g.centeredText(this.font, "Profile: " + cfg.activeProfile, sideX + sideCardW / 2, bodyY + 128, theme.cyanAccent());
 			g.centeredText(this.font, "Theme: " + theme.name(), sideX + sideCardW / 2, bodyY + 142, theme.textMuted());
@@ -199,6 +213,63 @@ public class NightfallSettingsScreen extends Screen {
 				rows.add(sliderRow("guiScale", "GUI Scale", cfg.guiScaleMultiplier, 0.5, 2.0, String.format(java.util.Locale.ROOT, "%.1fx", cfg.guiScaleMultiplier),
 					v -> cfg.guiScaleMultiplier = (float) (Math.round(v * 10.0) / 10.0)));
 			}
+			case CUSTOMIZATION -> {
+				rows.add(modeRow("Theme Preset", client.getThemeManager().getBaseTheme().name(), () -> {
+					var presets = client.getThemeManager().getPresets();
+					int idx = 0;
+					for (int i = 0; i < presets.size(); i++) {
+						if (presets.get(i).id().equals(client.getThemeManager().getBaseTheme().id())) {
+							idx = (i + 1) % presets.size();
+							break;
+						}
+					}
+					var next = presets.get(idx);
+					client.getThemeManager().setThemeById(next.id());
+					cfg.activeThemeId = next.id();
+				}));
+				rows.add(modeRow("Accent Color", accentColorName(cfg.customAccentColor), () -> {
+					int[] colors = { 0, 0xFF9D4EDD, 0xFF38BDF8, 0xFFF43F5E, 0xFF10B981, 0xFFFBBF24, 0xFFE2E8F0 };
+					int idx = 0;
+					for (int i = 0; i < colors.length; i++) {
+						if (colors[i] == cfg.customAccentColor) { idx = (i + 1) % colors.length; break; }
+					}
+					cfg.customAccentColor = colors[idx];
+				}));
+				rows.add(toggleRow("Rainbow Accent", cfg.rainbowAccent, () -> cfg.rainbowAccent = !cfg.rainbowAccent));
+				rows.add(sliderRow("panelOpacity", "Panel Opacity", cfg.panelOpacity * 100.0, 50, 100, Math.round(cfg.panelOpacity * 100) + "%",
+					v -> cfg.panelOpacity = (float) (Math.round(v) / 100.0)));
+				rows.add(sliderRow("cornerRadius", "Corner Radius", cfg.cornerRadius, 0, 14, cfg.cornerRadius + "px",
+					v -> cfg.cornerRadius = (int) Math.round(v)));
+				rows.add(toggleRow("Purple Glow", cfg.purpleGlow, () -> {
+					cfg.purpleGlow = !cfg.purpleGlow;
+					client.getThemeManager().setGlowEnabled(cfg.purpleGlow);
+				}));
+				rows.add(sliderRow("glowIntensity", "Glow Intensity", cfg.glowIntensity * 100.0, 0, 200, Math.round(cfg.glowIntensity * 100) + "%",
+					v -> cfg.glowIntensity = (float) (Math.round(v) / 100.0)));
+				rows.add(modeRow("ArrayList Style", cfg.arrayListStyle, () -> {
+					cfg.arrayListStyle = switch (cfg.arrayListStyle) {
+						case "Right Tick" -> "Left Tick";
+						case "Left Tick" -> "Glow Box";
+						case "Glow Box" -> "Clean";
+						default -> "Right Tick";
+					};
+				}));
+				rows.add(modeRow("Watermark Text", cfg.watermarkText, () -> {
+					cfg.watermarkText = switch (cfg.watermarkText) {
+						case "NIGHTFALL" -> "NIGHTFALL 26.3";
+						case "NIGHTFALL 26.3" -> "MOONLIGHT";
+						case "MOONLIGHT" -> "ECLIPSE";
+						default -> "NIGHTFALL";
+					};
+				}));
+				rows.add(modeRow("Font Style", cfg.fontStyle, () -> {
+					cfg.fontStyle = switch (cfg.fontStyle) {
+						case "Modern Sans" -> "Sharp Mono";
+						case "Sharp Mono" -> "Rounded";
+						default -> "Modern Sans";
+					};
+				}));
+			}
 			case PERFORMANCE -> {
 				rows.add(toggleRow("Lazy Chunk Updates", cfg.lazyChunkUpdates, () -> cfg.lazyChunkUpdates = !cfg.lazyChunkUpdates));
 				rows.add(toggleRow("Reduce Particle Spam", cfg.reduceParticleSpam, () -> cfg.reduceParticleSpam = !cfg.reduceParticleSpam));
@@ -232,11 +303,11 @@ public class NightfallSettingsScreen extends Screen {
 						default -> "Modern Sans";
 					};
 				}));
-				rows.add(modeRow("Theme", client.getThemeManager().getActiveTheme().name(), () -> {
+				rows.add(modeRow("Theme", client.getThemeManager().getBaseTheme().name(), () -> {
 					var presets = client.getThemeManager().getPresets();
 					int idx = 0;
 					for (int i = 0; i < presets.size(); i++) {
-						if (presets.get(i).id().equals(client.getThemeManager().getActiveTheme().id())) {
+						if (presets.get(i).id().equals(client.getThemeManager().getBaseTheme().id())) {
 							idx = (i + 1) % presets.size();
 							break;
 						}
@@ -308,7 +379,21 @@ public class NightfallSettingsScreen extends Screen {
 		return rows;
 	}
 
+	private static String accentColorName(int argb) {
+		return switch (argb) {
+			case 0 -> "Theme Default";
+			case 0xFF9D4EDD -> "Neon Purple";
+			case 0xFF38BDF8 -> "Cyan Glow";
+			case 0xFFF43F5E -> "Crimson";
+			case 0xFF10B981 -> "Emerald";
+			case 0xFFFBBF24 -> "Amber Gold";
+			case 0xFFE2E8F0 -> "Ice White";
+			default -> "Custom";
+		};
+	}
+
 	private interface SettingRow {
+		String id();
 		int height();
 		void render(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font, int x, int y, int w, ThemeManager.ThemePreset theme, int mouseX, int mouseY);
 		boolean onClick(double mouseX, double mouseY, int x, int y, int w);
@@ -317,6 +402,7 @@ public class NightfallSettingsScreen extends Screen {
 
 	private SettingRow toggleRow(String label, boolean value, Runnable action) {
 		return new SettingRow() {
+			@Override public String id() { return label; }
 			@Override public int height() { return 20; }
 			@Override public void render(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font, int x, int y, int w, ThemeManager.ThemePreset theme, int mouseX, int mouseY) {
 				g.text(font, label, x, y + 6, theme.textPrimary(), false);
@@ -333,6 +419,7 @@ public class NightfallSettingsScreen extends Screen {
 
 	private SettingRow modeRow(String label, String value, Runnable action) {
 		return new SettingRow() {
+			@Override public String id() { return label; }
 			@Override public int height() { return 20; }
 			@Override public void render(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font, int x, int y, int w, ThemeManager.ThemePreset theme, int mouseX, int mouseY) {
 				g.text(font, label, x, y + 6, theme.textPrimary(), false);
@@ -354,6 +441,7 @@ public class NightfallSettingsScreen extends Screen {
 
 	private SettingRow sliderRow(String id, String label, double val, double min, double max, String display, java.util.function.DoubleConsumer setter) {
 		return new SettingRow() {
+			@Override public String id() { return id; }
 			@Override public int height() { return 28; }
 			@Override public void render(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font, int x, int y, int w, ThemeManager.ThemePreset theme, int mouseX, int mouseY) {
 				g.text(font, label, x, y + 2, theme.textPrimary(), false);
@@ -438,7 +526,8 @@ public class NightfallSettingsScreen extends Screen {
 			int ry = bodyY + 32 - scrollOffset;
 			for (SettingRow row : rows) {
 				int rh = row.height();
-				if (RenderUtils.isHovered(mouseX, mouseY, centerX + 12, ry, centerW - 24, rh)) {
+				if (ry + rh >= bodyY + 28 && ry <= bodyY + bodyH - 8
+					&& RenderUtils.isHovered(mouseX, mouseY, centerX + 12, ry, centerW - 24, rh)) {
 					return row.onClick(mouseX, mouseY, centerX + 12, ry, centerW - 24);
 				}
 				ry += rh + 6;
@@ -454,7 +543,10 @@ public class NightfallSettingsScreen extends Screen {
 			NightfallClient client = NightfallClient.getInstance();
 			List<SettingRow> rows = buildRows(client, client.getSettingsState());
 			for (SettingRow row : rows) {
-				row.onDrag(event.x(), sliderX, sliderW);
+				if (draggingSliderId.equals(row.id())) {
+					row.onDrag(event.x(), sliderX, sliderW);
+					break;
+				}
 			}
 			return true;
 		}

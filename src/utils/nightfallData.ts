@@ -39,6 +39,8 @@ export interface MusicTrackItem {
   exactTrack: boolean;
   sourceNote: string;
   accentHex: string;
+  streamUrl?: string;
+  providerLabel?: string;
 }
 
 export const MODULE_CATEGORIES: ModuleCategory[] = [
@@ -54,6 +56,7 @@ export const MODULE_CATEGORIES: ModuleCategory[] = [
 export const MUSIC_CATEGORIES: string[] = [
   'All',
   'Favorites',
+  'Online Search',
   'Minecraft Original Soundtrack',
   'C418',
   'Minecraft Volume Alpha',
@@ -510,4 +513,98 @@ export function formatDuration(seconds: number): string {
   const mins = Math.floor(safe / 60);
   const secs = safe % 60;
   return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+const ONLINE_PALETTE = ['#9D4EDD', '#38BDF8', '#F43F5E', '#C026D3', '#10B981'];
+
+export function parseAudiusResponse(payload: unknown): MusicTrackItem[] {
+  if (!payload || typeof payload !== 'object') return [];
+  const data = (payload as { data?: unknown }).data;
+  if (!Array.isArray(data)) return [];
+
+  const tracks: MusicTrackItem[] = [];
+  for (let i = 0; i < data.length && tracks.length < 15; i++) {
+    const item = data[i] as Record<string, unknown> | null;
+    if (!item || typeof item !== 'object') continue;
+    const rawId = item.id;
+    const trackId = typeof rawId === 'string' || typeof rawId === 'number' ? String(rawId) : '';
+    if (!trackId) continue;
+    const title = typeof item.title === 'string' && item.title.trim() ? item.title : 'Unknown Track';
+    const userObj = item.user as Record<string, unknown> | undefined;
+    const artist = typeof userObj?.name === 'string' && userObj.name.trim() ? userObj.name : 'Independent Artist';
+    const genre = typeof item.genre === 'string' && item.genre.trim() ? item.genre : 'Audius';
+    const rawDur = typeof item.duration === 'number' ? item.duration : 180;
+    const durationSec = Math.max(15, Math.round(rawDur));
+    tracks.push({
+      id: `aud_${trackId}`,
+      title,
+      artist,
+      album: genre,
+      categories: ['Online Search'],
+      durationSec,
+      exactTrack: true,
+      sourceNote: 'Streams full-length track from Audius Public Discovery API.',
+      accentHex: ONLINE_PALETTE[tracks.length % ONLINE_PALETTE.length],
+      streamUrl: `https://discoveryprovider.audius.co/v1/tracks/${encodeURIComponent(trackId)}/stream?app_name=NIGHTFALL`,
+      providerLabel: 'Full Stream (Audius)',
+    });
+  }
+  return tracks;
+}
+
+export function parseItunesResponse(payload: unknown): MusicTrackItem[] {
+  if (!payload || typeof payload !== 'object') return [];
+  const results = (payload as { results?: unknown }).results;
+  if (!Array.isArray(results)) return [];
+
+  const tracks: MusicTrackItem[] = [];
+  for (let i = 0; i < results.length && tracks.length < 15; i++) {
+    const item = results[i] as Record<string, unknown> | null;
+    if (!item || typeof item !== 'object') continue;
+    const previewUrl = typeof item.previewUrl === 'string' ? item.previewUrl : '';
+    if (!previewUrl) continue;
+    const rawId = item.trackId ?? i;
+    const title = typeof item.trackName === 'string' && item.trackName.trim() ? item.trackName : 'Unknown Track';
+    const artist = typeof item.artistName === 'string' && item.artistName.trim() ? item.artistName : 'Unknown Artist';
+    const album = typeof item.collectionName === 'string' && item.collectionName.trim() ? item.collectionName : 'Single';
+    tracks.push({
+      id: `it_${String(rawId)}`,
+      title,
+      artist,
+      album,
+      categories: ['Online Search'],
+      durationSec: 30,
+      exactTrack: true,
+      sourceNote: 'Streams 30s official audio preview from Apple iTunes Search API (in-game Java mod also queries Deezer).',
+      accentHex: ONLINE_PALETTE[(tracks.length + 1) % ONLINE_PALETTE.length],
+      streamUrl: previewUrl,
+      providerLabel: '30s Preview (Online)',
+    });
+  }
+  return tracks;
+}
+
+export async function searchOnlineTracks(query: string): Promise<MusicTrackItem[]> {
+  const q = query.trim();
+  if (!q) return [];
+  const encoded = encodeURIComponent(q);
+
+  const [audiusTracks, itunesTracks] = await Promise.all([
+    fetch(`https://discoveryprovider.audius.co/v1/tracks/search?query=${encoded}&app_name=NIGHTFALL`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => parseAudiusResponse(json))
+      .catch(() => [] as MusicTrackItem[]),
+    fetch(`https://itunes.apple.com/search?term=${encoded}&media=music&limit=12`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => parseItunesResponse(json))
+      .catch(() => [] as MusicTrackItem[]),
+  ]);
+
+  const combined: MusicTrackItem[] = [];
+  const max = Math.max(audiusTracks.length, itunesTracks.length);
+  for (let i = 0; i < max; i++) {
+    if (i < itunesTracks.length) combined.push(itunesTracks[i]);
+    if (i < audiusTracks.length) combined.push(audiusTracks[i]);
+  }
+  return combined;
 }

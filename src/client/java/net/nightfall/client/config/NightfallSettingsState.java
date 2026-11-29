@@ -53,6 +53,15 @@ public final class NightfallSettingsState {
 	public boolean musicPauseGameMusic = true;
 	public boolean musicShowOverlayToast = true;
 
+	// Customization (Client Looks)
+	public int customAccentColor = 0; // 0 = use theme preset accent
+	public float panelOpacity = 0.94f;
+	public int cornerRadius = 8;
+	public float glowIntensity = 1.0f;
+	public boolean rainbowAccent = false;
+	public String arrayListStyle = "Right Tick"; // Right Tick, Left Tick, Glow Box, Clean
+	public String watermarkText = "NIGHTFALL";
+
 	// Active profile & theme
 	public String activeThemeId = "nightfall_midnight";
 	public String activeProfile = "default";
@@ -98,6 +107,13 @@ public final class NightfallSettingsState {
 		musicVolume = 0.72f;
 		musicPauseGameMusic = true;
 		musicShowOverlayToast = true;
+		customAccentColor = 0;
+		panelOpacity = 0.94f;
+		cornerRadius = 8;
+		glowIntensity = 1.0f;
+		rainbowAccent = false;
+		arrayListStyle = "Right Tick";
+		watermarkText = "NIGHTFALL";
 		activeThemeId = "nightfall_midnight";
 	}
 }

@@ -28,6 +28,10 @@ interface MusicPlayerPanelProps {
   volume: number;
   elapsedSec: number;
   favorites: Set<string>;
+  onlineResults: MusicTrackItem[];
+  isSearchingOnline: boolean;
+  onlineStatus: string;
+  onSearchOnline: (query: string) => void;
   onSelectTrack: (track: MusicTrackItem) => void;
   onTogglePlay: () => void;
   onStop: () => void;
@@ -48,6 +52,10 @@ export const MusicPlayerPanel: React.FC<MusicPlayerPanelProps> = ({
   volume,
   elapsedSec,
   favorites,
+  onlineResults,
+  isSearchingOnline,
+  onlineStatus,
+  onSearchOnline,
   onSelectTrack,
   onTogglePlay,
   onStop,
@@ -68,8 +76,30 @@ export const MusicPlayerPanel: React.FC<MusicPlayerPanelProps> = ({
   const [selectedPlaylist, setSelectedPlaylist] = useState<string>('Chill Building');
 
   const filtered = useMemo(() => {
+    if (category === 'Online Search') {
+      return onlineResults;
+    }
+    if (category === 'Favorites') {
+      const combined = [...MUSIC_CATALOG, ...onlineResults];
+      const seen = new Set<string>();
+      const unique = combined.filter((t) => {
+        if (seen.has(t.id)) return false;
+        seen.add(t.id);
+        return true;
+      });
+      return filterMusicTracks(unique, { category, query, favorites });
+    }
     return filterMusicTracks(MUSIC_CATALOG, { category, query, favorites });
-  }, [category, query, favorites]);
+  }, [category, query, favorites, onlineResults]);
+
+  const triggerOnlineSearch = (overrideQuery?: string) => {
+    const target = (overrideQuery ?? query).trim();
+    if (overrideQuery !== undefined) {
+      setQuery(overrideQuery);
+    }
+    setCategory('Online Search');
+    onSearchOnline(target);
+  };
 
   const addToSelectedPlaylist = (trackId: string) => {
     setPlaylists((prev) => {
@@ -93,32 +123,56 @@ export const MusicPlayerPanel: React.FC<MusicPlayerPanelProps> = ({
               NIGHTFALL Music Player
             </div>
             <div className="text-xs text-[#9F96B8]">
-              Shortcut M · Search Minecraft OST & Discs in-game via local SoundEvents
+              Shortcut M · Search Minecraft OST locally OR search any online song (Audius + Preview APIs)
             </div>
           </div>
         </div>
 
-        <div className="relative w-full sm:w-72">
-          <label htmlFor="music-search-input" className="sr-only">
-            Search Minecraft music
-          </label>
-          <Search className="w-4 h-4 text-[#9F96B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            id="music-search-input"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Minecraft Music..."
-            className="w-full pl-9 pr-3 py-2 text-xs rounded-lg bg-[#0A0912] border border-[#2C1F48] text-[#F5F3FF] placeholder:text-[#786F94] focus:outline-none focus:border-[#9D4EDD]"
-          />
-        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            triggerOnlineSearch();
+          }}
+          className="flex items-center gap-2 w-full sm:w-auto"
+        >
+          <div className="relative flex-1 sm:w-64">
+            <label htmlFor="music-search-input" className="sr-only">
+              Search Minecraft or online music
+            </label>
+            <Search className="w-4 h-4 text-[#9F96B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              id="music-search-input"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={
+                category === 'Online Search'
+                  ? 'Search any song (e.g. undress rehearsal phonk)...'
+                  : 'Search Minecraft or Online Music...'
+              }
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg bg-[#0A0912] border border-[#2C1F48] text-[#F5F3FF] placeholder:text-[#786F94] focus:outline-none focus:border-[#9D4EDD]"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={isSearchingOnline}
+            className="px-3 py-2 rounded-lg bg-[#9D4EDD] text-white text-xs font-medium hover:bg-[#8A3CD0] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+          >
+            {isSearchingOnline ? 'Searching...' : 'Search Online'}
+          </button>
+        </form>
       </div>
 
       {/* Category Filter Bar */}
       <div className="px-4 py-2.5 border-b border-[#2C1F48] bg-[#100C1D] flex flex-wrap items-center gap-1.5">
         {MUSIC_CATEGORIES.map((cat) => {
           const active = category === cat;
-          const label = cat === 'Favorites' ? `Favorites (${favorites.size})` : cat;
+          const label =
+            cat === 'Favorites'
+              ? `Favorites (${favorites.size})`
+              : cat === 'Online Search' && onlineResults.length > 0
+              ? `Online Search (${onlineResults.length})`
+              : cat;
           return (
             <button
               key={cat}
@@ -140,26 +194,70 @@ export const MusicPlayerPanel: React.FC<MusicPlayerPanelProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[380px]">
         {/* Track List */}
         <div className="lg:col-span-6 border-b lg:border-b-0 lg:border-r border-[#2C1F48] p-3 max-h-[380px] overflow-y-auto space-y-1.5">
+          {category === 'Online Search' && onlineStatus && (
+            <div className="px-2 py-1 text-[11px] font-mono text-[#38BDF8]">
+              {onlineStatus}
+            </div>
+          )}
+
           {filtered.length === 0 ? (
-            <div className="py-12 text-center space-y-3">
-              <p className="text-sm text-[#9F96B8]">
-                No Minecraft tracks match this category or query.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setCategory('All');
-                  setQuery('');
-                }}
-                className="px-4 py-2 text-xs font-medium rounded-lg bg-[#1A1430] text-white hover:bg-[#271E45]"
-              >
-                Show All Tracks
-              </button>
+            <div className="py-10 text-center space-y-3 px-4">
+              {category === 'Online Search' ? (
+                <>
+                  <p className="text-sm text-[#C8C0DF]">
+                    {isSearchingOnline
+                      ? 'Searching online music catalogs...'
+                      : 'Search for any song, phonk edit, or artist above and press Search Online.'}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => triggerOnlineSearch('undress rehearsal phonk')}
+                      className="px-3 py-1.5 text-xs font-medium rounded-lg border border-[#3B2660] bg-[#1A1430] text-[#E9D5FF] hover:bg-[#271E45]"
+                    >
+                      Try: undress rehearsal phonk
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => triggerOnlineSearch('dark phonk')}
+                      className="px-3 py-1.5 text-xs font-medium rounded-lg border border-[#3B2660] bg-[#1A1430] text-[#E9D5FF] hover:bg-[#271E45]"
+                    >
+                      Try: dark phonk
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-[#9F96B8]">
+                    No Minecraft tracks match this category or query.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => triggerOnlineSearch()}
+                      className="px-4 py-2 text-xs font-medium rounded-lg bg-[#9D4EDD] text-white hover:bg-[#8A3CD0]"
+                    >
+                      Search Online for &ldquo;{query || 'music'}&rdquo;
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCategory('All');
+                        setQuery('');
+                      }}
+                      className="px-4 py-2 text-xs font-medium rounded-lg bg-[#1A1430] text-white hover:bg-[#271E45]"
+                    >
+                      Show All Tracks
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             filtered.map((track) => {
               const active = track.id === currentTrack.id;
               const isFav = favorites.has(track.id);
+              const isOnline = Boolean(track.streamUrl);
               return (
                 <div
                   key={track.id}
@@ -175,11 +273,13 @@ export const MusicPlayerPanel: React.FC<MusicPlayerPanelProps> = ({
                     className="flex-1 text-left min-w-0"
                   >
                     <div className="text-sm font-medium text-white truncate">
+                      {isOnline ? '[WEB] ' : ''}
                       {track.artist} - {track.title}
                     </div>
                     <div className="text-xs text-[#9F96B8] truncate tabular-nums">
                       {track.album} · {formatDuration(track.durationSec)} ·{' '}
-                      {track.exactTrack ? 'Exact SoundEvent' : 'OST Pool'}
+                      {track.providerLabel ??
+                        (track.exactTrack ? 'Exact SoundEvent' : 'OST Pool')}
                     </div>
                   </button>
 
@@ -234,7 +334,11 @@ export const MusicPlayerPanel: React.FC<MusicPlayerPanelProps> = ({
 
             <div className="flex-1 text-center sm:text-left space-y-1.5 min-w-0">
               <div className="text-xs text-[#38BDF8] font-medium">
-                {isPlaying ? 'Playing Local Asset Preview' : 'Ready'}
+                {isPlaying
+                  ? currentTrack.streamUrl
+                    ? `Streaming Online (${currentTrack.providerLabel ?? 'Web Audio'})`
+                    : 'Playing Local Asset Preview'
+                  : 'Ready'}
               </div>
               <h3 className="font-display text-xl font-semibold text-white truncate">
                 {currentTrack.title}

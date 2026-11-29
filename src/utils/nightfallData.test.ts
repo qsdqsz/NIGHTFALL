@@ -2,12 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NIGHTFALL_MODULES,
+  MUSIC_CATEGORIES,
   MUSIC_CATALOG,
   filterModules,
   getStatusCounts,
   getCategoryCounts,
   filterMusicTracks,
   formatDuration,
+  parseAudiusResponse,
+  parseItunesResponse,
 } from './nightfallData';
 
 test('NIGHTFALL_MODULES contains all 156 modules with exact category counts', () => {
@@ -45,6 +48,7 @@ test('filterModules filters by category, status, and search query', () => {
 });
 
 test('filterMusicTracks filters Minecraft OST categories, favorites, and search', () => {
+  assert.ok(MUSIC_CATEGORIES.includes('Online Search'));
   const favs = new Set(['c418_mice_on_venus', 'disc_pigstep']);
   const favResults = filterMusicTracks(MUSIC_CATALOG, {
     category: 'Favorites',
@@ -60,6 +64,37 @@ test('filterMusicTracks filters Minecraft OST categories, favorites, and search'
   });
   assert.equal(discSearch.length, 3);
   assert.ok(discSearch.every((t) => t.exactTrack));
+});
+
+test('online track parsers extract stream URLs cleanly and skip invalid rows', () => {
+  const audius = parseAudiusResponse({
+    data: [
+      { id: 'abc123', title: 'Undress Rehearsal Phonk', genre: 'Phonk', duration: 155, user: { name: 'Kaito' } },
+      { title: 'Missing ID Row' },
+    ],
+  });
+  assert.equal(audius.length, 1);
+  assert.equal(audius[0].artist, 'Kaito');
+  assert.equal(
+    audius[0].streamUrl,
+    'https://discoveryprovider.audius.co/v1/tracks/abc123/stream?app_name=NIGHTFALL'
+  );
+
+  const itunes = parseItunesResponse({
+    results: [
+      {
+        trackId: 777,
+        trackName: 'Undress Rehearsal (Hardtekk)',
+        artistName: 'VXLTAGE',
+        collectionName: 'Phonk EP',
+        previewUrl: 'https://audio-ssl.itunes.apple.com/sample.m4a',
+      },
+      { trackId: 888, trackName: 'No Preview' },
+    ],
+  });
+  assert.equal(itunes.length, 1);
+  assert.equal(itunes[0].durationSec, 30);
+  assert.equal(itunes[0].streamUrl, 'https://audio-ssl.itunes.apple.com/sample.m4a');
 });
 
 test('formatDuration pads seconds properly', () => {

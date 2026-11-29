@@ -26,6 +26,10 @@ interface ClickGuiPanelProps {
   onToggleModule: (id: string) => void;
   onChangeRange: (id: string, value: number) => void;
   onChangeMode: (id: string, mode: string) => void;
+  accentColor?: string;
+  cornerRadius?: number;
+  panelOpacity?: number;
+  watermarkText?: string;
 }
 
 const CATEGORY_ICON: Record<ModuleCategory, React.ReactNode> = {
@@ -46,6 +50,10 @@ export const ClickGuiPanel: React.FC<ClickGuiPanelProps> = ({
   onToggleModule,
   onChangeRange,
   onChangeMode,
+  accentColor = '#9D4EDD',
+  cornerRadius = 12,
+  panelOpacity = 100,
+  watermarkText = 'NIGHTFALL',
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<ModuleCategory>('Combat');
   const [query, setQuery] = useState('');
@@ -73,7 +81,12 @@ export const ClickGuiPanel: React.FC<ClickGuiPanelProps> = ({
   return (
     <section
       aria-label="NIGHTFALL ClickGUI Simulator"
-      className="rounded-xl border border-[#2C1F48] bg-[#0D0A18] overflow-hidden"
+      style={{
+        borderRadius: `${Math.max(4, cornerRadius)}px`,
+        borderColor: `${accentColor}66`,
+        opacity: panelOpacity / 100,
+      }}
+      className="border bg-[#0D0A18] overflow-hidden"
     >
       {/* Top Window Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 border-b border-[#2C1F48] bg-[#120E21]">
@@ -81,7 +94,7 @@ export const ClickGuiPanel: React.FC<ClickGuiPanelProps> = ({
           <NightfallLogo className="w-7 h-7" />
           <div>
             <div className="font-display text-sm font-semibold tracking-wide text-[#F5F3FF]">
-              NIGHTFALL ClickGUI
+              {watermarkText} ClickGUI
             </div>
             <div className="text-xs text-[#9F96B8] tabular-nums">
               Right Shift Shortcut · {activeEnabledCount} of {modules.length} modules active

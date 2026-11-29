@@ -16,6 +16,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 
 public class NightfallMusicScreen extends Screen {
+	private static final String[] QUICK_CATS = {
+		"All", "Online Search", "Favorites", "C418", "Minecraft Volume Alpha", "Minecraft Volume Beta", "Minecraft music discs", "Lena Raine"
+	};
+
 	private String searchQuery = "";
 	private boolean searchFocused = false;
 	private String selectedCategory = "All";
@@ -35,8 +39,8 @@ public class NightfallMusicScreen extends Screen {
 
 	private int px() { return Math.max(16, (this.width - pw()) / 2); }
 	private int py() { return Math.max(16, (this.height - ph()) / 2); }
-	private int pw() { return Math.min(600, this.width - 32); }
-	private int ph() { return Math.min(340, this.height - 32); }
+	private int pw() { return Math.min(620, this.width - 32); }
+	private int ph() { return Math.min(350, this.height - 32); }
 
 	private List<MusicTrack> getVisibleTracks(MusicManager mm) {
 		if (selectedPlaylist != null) {
@@ -48,24 +52,35 @@ public class NightfallMusicScreen extends Screen {
 		return mm.search(searchQuery, selectedCategory);
 	}
 
+	private void triggerOnlineSearch(MusicManager mm, String queryOverride) {
+		String q = (queryOverride != null ? queryOverride : searchQuery).trim();
+		if (q.isEmpty()) q = "undress rehearsal phonk";
+		searchQuery = q;
+		selectedCategory = "Online Search";
+		selectedPlaylist = null;
+		scrollOffset = 0;
+		mm.searchOnlineAsync(q);
+	}
+
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 		g.fill(0, 0, this.width, this.height, 0x88040308);
 		NightfallClient client = NightfallClient.getInstance();
 		MusicManager mm = client.getMusicManager();
 		ThemeManager.ThemePreset theme = client.getThemeManager().getActiveTheme();
+		int cornerR = Math.max(0, Math.min(14, client.getSettingsState().cornerRadius));
 
 		int x = px();
 		int y = py();
 		int w = pw();
 		int h = ph();
 
-		RenderUtils.drawGlowPanel(g, x, y, w, h, 10, theme.background(), theme.accent(), theme.accentGlow(), client.getSettingsState().purpleGlow);
+		RenderUtils.drawGlowPanel(g, x, y, w, h, cornerR, theme.background(), theme.accent(), theme.accentGlow(), client.getSettingsState().purpleGlow);
 
 		// Header
-		RenderUtils.drawRoundedRect(g, x + 1, y + 1, w - 2, 34, 9, theme.panel());
+		RenderUtils.drawRoundedRect(g, x + 1, y + 1, w - 2, 34, Math.max(0, cornerR - 1), theme.panel());
 		g.horizontalLine(x + 8, x + w - 9, y + 35, RenderUtils.withAlpha(theme.border(), 170));
-		g.text(this.font, "NIGHTFALL Music Player", x + 14, y + 13, theme.textPrimary(), false);
+		g.text(this.font, client.getSettingsState().watermarkText + " Music Player", x + 14, y + 13, theme.textPrimary(), false);
 
 		// Visualizer bars
 		int vx = x + w - 62;
@@ -77,21 +92,29 @@ public class NightfallMusicScreen extends Screen {
 		RenderUtils.drawRoundedRect(g, x + w - 28, y + 8, 18, 18, 5, theme.panelAlt());
 		g.centeredText(this.font, "X", x + w - 19, y + 13, theme.textPrimary());
 
-		// Search bar
+		// Search bar + Online Search button
 		int sx = x + 10;
 		int sy = y + 41;
-		int sw = w - 20;
+		int searchBtnW = 86;
+		int sw = w - 24 - searchBtnW;
 		RenderUtils.drawRoundedRect(g, sx, sy, sw, 20, 5, 0xFF0A0812);
 		RenderUtils.drawRoundedOutline(g, sx, sy, sw, 20, 5, searchFocused ? theme.cyanAccent() : theme.border());
-		String disp = searchQuery.isEmpty() && !searchFocused ? "Search Minecraft Music (C418, Volume Alpha, Beta, Discs, Lena Raine, Aaron Cherof)..."
+		String disp = searchQuery.isEmpty() && !searchFocused
+			? "Search songs online (e.g. undress rehearsal phonk) or Minecraft OST..."
 			: searchQuery + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
+		if (this.font.width(disp) > sw - 14) disp = this.font.plainSubstrByWidth(disp, sw - 16);
 		g.text(this.font, disp, sx + 8, sy + 6, searchQuery.isEmpty() && !searchFocused ? theme.textMuted() : theme.textPrimary(), false);
+
+		int sbX = sx + sw + 4;
+		boolean sbHov = RenderUtils.isHovered(mouseX, mouseY, sbX, sy, searchBtnW, 20);
+		RenderUtils.drawRoundedRect(g, sbX, sy, searchBtnW, 20, 5, sbHov || mm.isOnlineSearching() ? theme.accent() : theme.panelAlt());
+		RenderUtils.drawRoundedOutline(g, sbX, sy, searchBtnW, 20, 5, theme.accent());
+		g.centeredText(this.font, mm.isOnlineSearching() ? "Searching..." : "Search Online", sbX + searchBtnW / 2, sy + 6, 0xFFFFFFFF);
 
 		// Category / Playlist bar
 		int catY = sy + 24;
 		int cx = x + 10;
-		String[] quickCats = { "All", "Favorites", "C418", "Minecraft Volume Alpha", "Minecraft Volume Beta", "Minecraft music discs", "Lena Raine", "Aaron Cherof" };
-		for (String cat : quickCats) {
+		for (String cat : QUICK_CATS) {
 			String label = cat.replace("Minecraft ", "");
 			int bw = this.font.width(label) + 10;
 			if (cx + bw > x + w - 10) break;
@@ -109,7 +132,7 @@ public class NightfallMusicScreen extends Screen {
 		int npX = listX + listW + 6;
 
 		// Track List
-		RenderUtils.drawRoundedRect(g, listX, bodyY, listW, bodyH, 7, theme.panel());
+		RenderUtils.drawRoundedRect(g, listX, bodyY, listW, bodyH, Math.max(2, cornerR - 2), theme.panel());
 		List<MusicTrack> tracks = getVisibleTracks(mm);
 		int maxScroll = Math.max(0, tracks.size() * 22 - (bodyH - 8));
 		scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
@@ -117,7 +140,16 @@ public class NightfallMusicScreen extends Screen {
 		g.enableScissor(listX + 2, bodyY + 4, listX + listW - 2, bodyY + bodyH - 4);
 		int ty = bodyY + 5 - scrollOffset;
 		if (tracks.isEmpty()) {
-			g.centeredText(this.font, "No matching tracks", listX + listW / 2, bodyY + 30, theme.textMuted());
+			if ("Online Search".equals(selectedCategory)) {
+				g.centeredText(this.font, mm.isOnlineSearching() ? "Searching online streams..." : mm.getOnlineStatus(), listX + listW / 2, bodyY + 26, theme.cyanAccent());
+				// Clickable quick prompt pills
+				RenderUtils.drawRoundedRect(g, listX + 16, bodyY + 48, listW - 32, 18, 4, theme.panelAlt());
+				g.centeredText(this.font, "Try: undress rehearsal phonk", listX + listW / 2, bodyY + 53, theme.textPrimary());
+				RenderUtils.drawRoundedRect(g, listX + 16, bodyY + 72, listW - 32, 18, 4, theme.panelAlt());
+				g.centeredText(this.font, "Try: dark phonk", listX + listW / 2, bodyY + 77, theme.textPrimary());
+			} else {
+				g.centeredText(this.font, "No matching local tracks — click Search Online", listX + listW / 2, bodyY + 30, theme.textMuted());
+			}
 		} else {
 			for (MusicTrack t : tracks) {
 				if (ty + 20 >= bodyY && ty <= bodyY + bodyH) {
@@ -126,7 +158,8 @@ public class NightfallMusicScreen extends Screen {
 					if (active || hov) {
 						RenderUtils.drawRoundedRect(g, listX + 5, ty, listW - 10, 20, 4, active ? RenderUtils.withAlpha(theme.accent(), 145) : theme.panelAlt());
 					}
-					String row = t.artist() + " - " + t.title();
+					String prefix = t.isOnline() ? "[WEB] " : "";
+					String row = prefix + t.artist() + " - " + t.title();
 					if (this.font.width(row) > listW - 44) row = this.font.plainSubstrByWidth(row, listW - 48) + "...";
 					g.text(this.font, row, listX + 10, ty + 6, active ? 0xFFFFFFFF : theme.textPrimary(), false);
 
@@ -139,19 +172,19 @@ public class NightfallMusicScreen extends Screen {
 		g.disableScissor();
 
 		// Now Playing + Controls + Playlists Card
-		RenderUtils.drawRoundedRect(g, npX, bodyY, npW, bodyH, 7, theme.panel());
+		RenderUtils.drawRoundedRect(g, npX, bodyY, npW, bodyH, Math.max(2, cornerR - 2), theme.panel());
 		MusicTrack cur = mm.getCurrentTrack();
 		if (cur != null) {
-			// Procedural Block / Disc Album Artwork
 			int artX = npX + 12;
 			int artY = bodyY + 12;
 			int artSize = 54;
 			drawAlbumArtwork(g, artX, artY, artSize, cur);
 
 			int infoX = artX + artSize + 12;
-			g.text(this.font, cur.artist(), infoX, artY + 6, theme.textMuted(), false);
-			g.text(this.font, cur.title(), infoX, artY + 19, theme.textPrimary(), false);
-			g.text(this.font, cur.album(), infoX, artY + 32, theme.cyanAccent(), false);
+			int infoW = npW - artSize - 32;
+			g.text(this.font, trimToWidth(cur.artist(), infoW), infoX, artY + 6, theme.textMuted(), false);
+			g.text(this.font, trimToWidth(cur.title(), infoW), infoX, artY + 19, theme.textPrimary(), false);
+			g.text(this.font, trimToWidth(cur.album(), infoW), infoX, artY + 32, theme.cyanAccent(), false);
 
 			// Progress bar
 			int barX = npX + 12;
@@ -165,7 +198,7 @@ public class NightfallMusicScreen extends Screen {
 			RenderUtils.drawRoundedRect(g, barX, barY, Math.max(5, (int) (barW * prog)), 5, 2, theme.accent());
 			String timeStr = String.format("%d:%02d / %s", elapsed / 60, elapsed % 60, cur.formattedDuration());
 			g.text(this.font, timeStr, barX + barW - this.font.width(timeStr), barY + 9, theme.textMuted(), false);
-			g.text(this.font, cur.exactTrackPlayback() ? "Exact Local Track" : "Vanilla SoundEvent Pool", barX, barY + 9, theme.cyanAccent(), false);
+			g.text(this.font, cur.providerLabel(), barX, barY + 9, theme.cyanAccent(), false);
 
 			// Transport controls: Shuffle | Prev | Play/Pause | Stop | Next | Repeat
 			int ctrlY = barY + 26;
@@ -216,7 +249,12 @@ public class NightfallMusicScreen extends Screen {
 			}
 		}
 
-		g.centeredText(this.font, "Press M to open/close Music Player  |  Playback uses your local Minecraft 26.3 sound assets", x + w / 2, y + h - 14, theme.textMuted());
+		g.centeredText(this.font, "Press Enter or click Search Online for web songs (Audius + Deezer)  |  M toggles Player", x + w / 2, y + h - 14, theme.textMuted());
+	}
+
+	private String trimToWidth(String text, int maxW) {
+		if (this.font.width(text) <= maxW) return text;
+		return this.font.plainSubstrByWidth(text, Math.max(10, maxW - 10)) + "...";
 	}
 
 	private void drawCtrl(GuiGraphicsExtractor g, int x, int y, int w, int h, String label, boolean active, ThemeManager.ThemePreset theme) {
@@ -228,7 +266,6 @@ public class NightfallMusicScreen extends Screen {
 	private void drawAlbumArtwork(GuiGraphicsExtractor g, int x, int y, int size, MusicTrack track) {
 		RenderUtils.drawRoundedRect(g, x, y, size, size, 6, track.artSecondaryColor());
 		RenderUtils.drawRoundedRect(g, x + 4, y + 4, size - 8, (size - 8) / 3, 3, track.artPrimaryColor());
-		// Stylized pixel-art disc/block motif
 		RenderUtils.drawRoundedRect(g, x + size / 2 - 8, y + size / 2 - 4, 16, 16, 8, 0xFF0A0812);
 		RenderUtils.drawRoundedRect(g, x + size / 2 - 3, y + size / 2 + 1, 6, 6, 3, track.artPrimaryColor());
 	}
@@ -252,13 +289,19 @@ public class NightfallMusicScreen extends Screen {
 
 		int sx = x + 10;
 		int sy = y + 41;
-		int sw = w - 20;
+		int searchBtnW = 86;
+		int sw = w - 24 - searchBtnW;
 		searchFocused = RenderUtils.isHovered(mouseX, mouseY, sx, sy, sw, 20);
+
+		int sbX = sx + sw + 4;
+		if (RenderUtils.isHovered(mouseX, mouseY, sbX, sy, searchBtnW, 20)) {
+			triggerOnlineSearch(mm, null);
+			return true;
+		}
 
 		int catY = sy + 24;
 		int cx = x + 10;
-		String[] quickCats = { "All", "Favorites", "C418", "Minecraft Volume Alpha", "Minecraft Volume Beta", "Minecraft music discs", "Lena Raine", "Aaron Cherof" };
-		for (String cat : quickCats) {
+		for (String cat : QUICK_CATS) {
 			String label = cat.replace("Minecraft ", "");
 			int bw = this.font.width(label) + 10;
 			if (cx + bw > x + w - 10) break;
@@ -278,8 +321,20 @@ public class NightfallMusicScreen extends Screen {
 		int listX = x + 10;
 		int npX = listX + listW + 6;
 
-		// Track list clicks
+		// Quick suggestion pills when Online Search is empty
 		List<MusicTrack> tracks = getVisibleTracks(mm);
+		if (tracks.isEmpty() && "Online Search".equals(selectedCategory)) {
+			if (RenderUtils.isHovered(mouseX, mouseY, listX + 16, bodyY + 48, listW - 32, 18)) {
+				triggerOnlineSearch(mm, "undress rehearsal phonk");
+				return true;
+			}
+			if (RenderUtils.isHovered(mouseX, mouseY, listX + 16, bodyY + 72, listW - 32, 18)) {
+				triggerOnlineSearch(mm, "dark phonk");
+				return true;
+			}
+		}
+
+		// Track list clicks
 		int ty = bodyY + 5 - scrollOffset;
 		for (MusicTrack t : tracks) {
 			if (RenderUtils.isHovered(mouseX, mouseY, listX + 5, ty, listW - 10, 20) && mouseY >= bodyY && mouseY <= bodyY + bodyH) {
@@ -354,6 +409,10 @@ public class NightfallMusicScreen extends Screen {
 	public boolean keyPressed(KeyEvent event) {
 		int key = event.key();
 		if (searchFocused) {
+			if (key == InputConstants.KEY_RETURN || key == 335) {
+				triggerOnlineSearch(NightfallClient.getInstance().getMusicManager(), null);
+				return true;
+			}
 			if (key == InputConstants.KEY_BACKSPACE && !searchQuery.isEmpty()) {
 				searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
 				scrollOffset = 0;

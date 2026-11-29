@@ -74,13 +74,14 @@ public class NightfallClickGuiScreen extends Screen {
 		int pw = panelW();
 		int ph = panelH();
 
-		RenderUtils.drawGlowPanel(g, px, py, pw, ph, 10, theme.background(), theme.accent(), theme.accentGlow(), client.getSettingsState().purpleGlow);
+		int cornerR = Math.max(0, Math.min(14, client.getSettingsState().cornerRadius));
+		RenderUtils.drawGlowPanel(g, px, py, pw, ph, cornerR, theme.background(), theme.accent(), theme.accentGlow(), client.getSettingsState().purpleGlow);
 
 		// Header bar
-		RenderUtils.drawRoundedRect(g, px + 1, py + 1, pw - 2, 42, 9, theme.panel());
+		RenderUtils.drawRoundedRect(g, px + 1, py + 1, pw - 2, 42, Math.max(0, cornerR - 1), theme.panel());
 		g.horizontalLine(px + 8, px + pw - 9, py + 43, RenderUtils.withAlpha(theme.border(), 180));
 		RenderUtils.drawCrescentLogo(g, px + 24, py + 22, 10, theme.accent(), theme.panel());
-		g.text(this.font, "NIGHTFALL", px + 42, py + 12, theme.textPrimary(), false);
+		g.text(this.font, client.getSettingsState().watermarkText, px + 42, py + 12, theme.textPrimary(), false);
 		g.text(this.font, "Minecraft 26.3 Client", px + 42, py + 24, theme.textMuted(), false);
 
 		// Search input box
@@ -114,7 +115,7 @@ public class NightfallClickGuiScreen extends Screen {
 		int inspX = listX + listW + 6;
 
 		// Category sidebar
-		RenderUtils.drawRoundedRect(g, catX, bodyY, catW, bodyH, 7, theme.panel());
+		RenderUtils.drawRoundedRect(g, catX, bodyY, catW, bodyH, Math.max(2, cornerR - 2), theme.panel());
 		int cy = bodyY + 8;
 		for (Category cat : Category.values()) {
 			boolean active = searchQuery.isBlank() && cat == selectedCategory;
@@ -136,7 +137,7 @@ public class NightfallClickGuiScreen extends Screen {
 		g.centeredText(this.font, "Save Config", catX + catW / 2, bodyY + bodyH - 18, theme.cyanAccent());
 
 		// Center Module List
-		RenderUtils.drawRoundedRect(g, listX, bodyY, listW, bodyH, 7, theme.panel());
+		RenderUtils.drawRoundedRect(g, listX, bodyY, listW, bodyH, Math.max(2, cornerR - 2), theme.panel());
 		List<Module> modules = getFilteredModules();
 		int maxScroll = Math.max(0, modules.size() * 28 - (bodyH - 12));
 		moduleScrollOffset = Math.max(0, Math.min(moduleScrollOffset, maxScroll));
@@ -176,7 +177,7 @@ public class NightfallClickGuiScreen extends Screen {
 		g.disableScissor();
 
 		// Right Inspector Panel
-		RenderUtils.drawRoundedRect(g, inspX, bodyY, inspW, bodyH, 7, theme.panel());
+		RenderUtils.drawRoundedRect(g, inspX, bodyY, inspW, bodyH, Math.max(2, cornerR - 2), theme.panel());
 		if (selectedModule == null) {
 			g.centeredText(this.font, "Select a module", inspX + inspW / 2, bodyY + 40, theme.textMuted());
 			return;
@@ -206,15 +207,20 @@ public class NightfallClickGuiScreen extends Screen {
 		}
 		iy += 4;
 
-		// Keybind & HUD Drawn bar
-		int halfW = (iw - 6) / 2;
-		RenderUtils.drawRoundedRect(g, ix, iy, halfW, 18, 4, bindingModuleKey ? theme.accent() : theme.panelAlt());
-		String bindText = bindingModuleKey ? "Press key..." : "Bind: " + selectedModule.getKeybindSetting().getKeyName();
-		g.centeredText(this.font, bindText, ix + halfW / 2, iy + 5, theme.textPrimary());
+		// Action row: Toggle ON/OFF | Bind | HUD Drawn
+		int thirdW = (iw - 8) / 3;
+		RenderUtils.drawRoundedRect(g, ix, iy, thirdW, 18, 4, selectedModule.isEnabled() ? theme.accent() : theme.panelAlt());
+		g.centeredText(this.font, selectedModule.isEnabled() ? "ON" : "OFF", ix + thirdW / 2, iy + 5, 0xFFFFFFFF);
 
-		RenderUtils.drawRoundedRect(g, ix + halfW + 6, iy, halfW, 18, 4, theme.panelAlt());
-		String drawnText = "HUD: " + (selectedModule.isDrawn() ? "Shown" : "Hidden");
-		g.centeredText(this.font, drawnText, ix + halfW + 6 + halfW / 2, iy + 5, selectedModule.isDrawn() ? theme.cyanAccent() : theme.textMuted());
+		int bindX = ix + thirdW + 4;
+		RenderUtils.drawRoundedRect(g, bindX, iy, thirdW, 18, 4, bindingModuleKey ? theme.accent() : theme.panelAlt());
+		String bindText = bindingModuleKey ? "Key..." : selectedModule.getKeybindSetting().getKeyName();
+		g.centeredText(this.font, bindText, bindX + thirdW / 2, iy + 5, theme.textPrimary());
+
+		int hudX = bindX + thirdW + 4;
+		RenderUtils.drawRoundedRect(g, hudX, iy, iw - thirdW * 2 - 8, 18, 4, theme.panelAlt());
+		String drawnText = "HUD:" + (selectedModule.isDrawn() ? "On" : "Off");
+		g.centeredText(this.font, drawnText, hudX + (iw - thirdW * 2 - 8) / 2, iy + 5, selectedModule.isDrawn() ? theme.cyanAccent() : theme.textMuted());
 		iy += 24;
 
 		g.horizontalLine(ix, ix + iw, iy, RenderUtils.withAlpha(theme.border(), 160));
@@ -347,13 +353,14 @@ public class NightfallClickGuiScreen extends Screen {
 			return true;
 		}
 
-		// Module list clicks
+		// Module list clicks: left-click anywhere on row toggles immediately + selects; right-click selects only
 		List<Module> modules = getFilteredModules();
 		int my = bodyY + 6 - moduleScrollOffset;
 		for (Module m : modules) {
-			if (RenderUtils.isHovered(mouseX, mouseY, listX + 6, my, listW - 12, 24) && mouseY >= bodyY && mouseY <= bodyY + bodyH) {
-				int swX = listX + listW - 38;
-				if (button == 0 && (mouseX >= swX - 4 || m == selectedModule)) {
+			if (my + 24 >= bodyY + 4 && my <= bodyY + bodyH - 4
+				&& RenderUtils.isHovered(mouseX, mouseY, listX + 6, my, listW - 12, 24)
+				&& mouseY >= bodyY + 4 && mouseY <= bodyY + bodyH - 4) {
+				if (button == 0) {
 					m.toggle();
 				}
 				selectedModule = m;
@@ -375,22 +382,32 @@ public class NightfallClickGuiScreen extends Screen {
 			}
 			iy += 4;
 
-			int halfW = (iw - 6) / 2;
-			if (RenderUtils.isHovered(mouseX, mouseY, ix, iy, halfW, 18)) {
+			int thirdW = (iw - 8) / 3;
+			int bindX = ix + thirdW + 4;
+			int hudX = bindX + thirdW + 4;
+			if (RenderUtils.isHovered(mouseX, mouseY, ix, iy, thirdW, 18)) {
+				selectedModule.toggle();
+				return true;
+			}
+			if (RenderUtils.isHovered(mouseX, mouseY, bindX, iy, thirdW, 18)) {
 				bindingModuleKey = !bindingModuleKey;
 				return true;
 			}
-			if (RenderUtils.isHovered(mouseX, mouseY, ix + halfW + 6, iy, halfW, 18)) {
+			if (RenderUtils.isHovered(mouseX, mouseY, hudX, iy, iw - thirdW * 2 - 8, 18)) {
 				selectedModule.setDrawn(!selectedModule.isDrawn());
 				return true;
 			}
 			iy += 30;
 
-			int syPos = iy - settingScrollOffset;
+			int settingsTop = iy;
+			int settingsBottom = bodyY + bodyH - 8;
+			int syPos = settingsTop - settingScrollOffset;
 			for (Setting<?> s : selectedModule.getSettings()) {
 				if (s == selectedModule.getKeybindSetting() || !s.isVisible()) continue;
 				int rowH = (s instanceof NumberSetting) ? 30 : 22;
-				if (RenderUtils.isHovered(mouseX, mouseY, ix, syPos, iw, rowH) && mouseY >= iy) {
+				if (syPos + rowH >= settingsTop && syPos <= settingsBottom
+					&& RenderUtils.isHovered(mouseX, mouseY, ix, syPos, iw, rowH)
+					&& mouseY >= settingsTop && mouseY <= settingsBottom) {
 					if (s instanceof BooleanSetting bs) {
 						bs.toggle();
 					} else if (s instanceof ModeSetting ms) {

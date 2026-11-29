@@ -76,8 +76,66 @@ public final class ThemeManager {
 	private float animationSpeed = 1.0f;
 	private boolean glowEnabled = true;
 
-	public ThemePreset getActiveTheme() {
+	public ThemePreset getBaseTheme() {
 		return activeTheme;
+	}
+
+	public ThemePreset getActiveTheme() {
+		net.nightfall.client.NightfallClient client = net.nightfall.client.NightfallClient.getInstance();
+		if (client == null || client.getSettingsState() == null) {
+			return activeTheme;
+		}
+		var cfg = client.getSettingsState();
+		int accent = activeTheme.accent();
+		if (cfg.rainbowAccent) {
+			float hue = (System.currentTimeMillis() % 4500L) / 4500.0f;
+			accent = hsvToRgb(hue, 0.72f, 0.96f);
+		} else if (cfg.customAccentColor != 0) {
+			accent = 0xFF000000 | (cfg.customAccentColor & 0x00FFFFFF);
+		}
+
+		int glowAlpha = Math.max(0, Math.min(255, Math.round(136 * Math.max(0f, Math.min(2.0f, cfg.glowIntensity)))));
+		int accentGlow = (glowAlpha << 24) | (accent & 0x00FFFFFF);
+
+		int bgAlpha = Math.max(120, Math.min(250, Math.round(255 * Math.max(0.5f, Math.min(1.0f, cfg.panelOpacity)))));
+		int panelAlpha = Math.max(135, Math.min(255, bgAlpha + 10));
+		int bg = (bgAlpha << 24) | (activeTheme.background() & 0x00FFFFFF);
+		int panel = (panelAlpha << 24) | (activeTheme.panel() & 0x00FFFFFF);
+
+		return new ThemePreset(
+			activeTheme.id(),
+			activeTheme.name(),
+			bg,
+			panel,
+			activeTheme.panelAlt(),
+			accent,
+			accentGlow,
+			activeTheme.cyanAccent(),
+			cfg.customAccentColor != 0 || cfg.rainbowAccent ? ((0xAA << 24) | (accent & 0x00FFFFFF)) : activeTheme.border(),
+			activeTheme.textPrimary(),
+			activeTheme.textMuted()
+		);
+	}
+
+	private static int hsvToRgb(float h, float s, float v) {
+		int i = (int) Math.floor(h * 6f);
+		float f = h * 6f - i;
+		float p = v * (1f - s);
+		float q = v * (1f - f * s);
+		float t = v * (1f - (1f - f) * s);
+		float r, g, b;
+		switch (i % 6) {
+			case 0 -> { r = v; g = t; b = p; }
+			case 1 -> { r = q; g = v; b = p; }
+			case 2 -> { r = p; g = v; b = t; }
+			case 3 -> { r = p; g = q; b = v; }
+			case 4 -> { r = t; g = p; b = v; }
+			default -> { r = v; g = p; b = q; }
+		}
+		return (0xFF << 24)
+			| (Math.round(r * 255f) << 16)
+			| (Math.round(g * 255f) << 8)
+			| Math.round(b * 255f);
 	}
 
 	public List<ThemePreset> getPresets() {

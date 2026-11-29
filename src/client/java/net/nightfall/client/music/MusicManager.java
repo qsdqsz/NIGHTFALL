@@ -27,6 +27,7 @@ public final class MusicManager {
 
 	public static final List<String> CATEGORIES = List.of(
 		"All",
+		"Online Search",
 		"Favorites",
 		"Minecraft Original Soundtrack",
 		"C418",
@@ -41,8 +42,11 @@ public final class MusicManager {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
 	private final List<MusicTrack> catalog = new ArrayList<>();
+	private final List<MusicTrack> onlineResults = new ArrayList<>();
+	private final Map<String, MusicTrack> savedOnlineTracks = new LinkedHashMap<>();
 	private final Set<String> favorites = new LinkedHashSet<>();
 	private final Map<String, List<String>> playlists = new LinkedHashMap<>();
+	private final OnlineAudioPlayer onlineAudioPlayer = new OnlineAudioPlayer();
 
 	private MusicTrack currentTrack;
 	private SoundInstance activeSoundInstance;
@@ -53,6 +57,10 @@ public final class MusicManager {
 	private long playStartedMs = 0L;
 	private long elapsedBeforePauseMs = 0L;
 	private final Random random = new Random();
+
+	private volatile boolean onlineSearching = false;
+	private volatile String onlineStatus = "Type a song (e.g. 'undress rehearsal phonk') and press Enter";
+	private volatile String lastOnlineQuery = "";
 
 	public MusicManager() {
 		buildCatalog();
@@ -212,18 +220,62 @@ public final class MusicManager {
 			"Exact individual music disc playback via local Minecraft SoundEvents.", c1, c2));
 	}
 
+	public void searchOnlineAsync(String query) {
+		String trimmed = query == null ? "" : query.trim();
+		if (trimmed.isEmpty()) {
+			onlineStatus = "Type a song name (e.g. 'undress rehearsal phonk') and press Enter";
+			return;
+		}
+		lastOnlineQuery = trimmed;
+		onlineSearching = true;
+		onlineStatus = "Searching Audius & Deezer for \"" + trimmed + "\"...";
+		OnlineMusicService.searchAsync(trimmed).whenComplete((results, err) -> {
+			onlineSearching = false;
+			if (err != null) {
+				onlineStatus = "Online search failed: " + err.getMessage();
+				return;
+			}
+			synchronized (onlineResults) {
+				onlineResults.clear();
+				onlineResults.addAll(results);
+			}
+			onlineStatus = results.isEmpty()
+				? "No playable streams found for \"" + trimmed + "\""
+				: "Found " + results.size() + " tracks (Full Audius streams + 30s Deezer previews)";
+		});
+	}
+
+	public List<MusicTrack> getOnlineResults() {
+		synchronized (onlineResults) {
+			return List.copyOf(onlineResults);
+		}
+	}
+
+	public boolean isOnlineSearching() { return onlineSearching; }
+	public String getOnlineStatus() { return onlineStatus; }
+	public String getLastOnlineQuery() { return lastOnlineQuery; }
+
 	public List<MusicTrack> getCatalog() {
 		return Collections.unmodifiableList(catalog);
 	}
 
 	public List<MusicTrack> search(String query, String category) {
+		if ("Online Search".equals(category)) {
+			return getOnlineResults();
+		}
 		String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+		List<MusicTrack> allSources = new ArrayList<>(catalog);
+		for (MusicTrack saved : savedOnlineTracks.values()) {
+			allSources.add(saved);
+		}
 		List<MusicTrack> out = new ArrayList<>();
-		for (MusicTrack t : catalog) {
+		for (MusicTrack t : allSources) {
 			if ("Favorites".equals(category)) {
 				if (!favorites.contains(t.id())) continue;
 			} else if (category != null && !"All".equals(category)) {
 				if (!t.categories().contains(category)) continue;
+			} else if (t.isOnline() && !favorites.contains(t.id())) {
+				continue; // Keep 'All' focused on Minecraft catalog unless online track was favorited
 			}
 			if (q.isEmpty()
 				|| t.title().toLowerCase(Locale.ROOT).contains(q)
@@ -250,14 +302,33 @@ public final class MusicManager {
 		this.playing = true;
 		this.paused = false;
 
-		SoundEvent event = track.soundEvent().value();
-		float vol = NightfallClient.getInstance() != null ? NightfallClient.getInstance().getSettingsState().musicVolume : 0.75f;
-		mc.getSoundManager().updateCategoryVolume(SoundSource.MUSIC, vol);
-		this.activeSoundInstance = SimpleSoundInstance.forMusic(event);
-		mc.getSoundManager().play(this.activeSoundInstance);
+		float vol = NightfallClient.getInstance() != null ? NightfallClient.getInstance().getSettingsState().musicVolume : 0.72f;
+
+		if (track.isOnline()) {
+			savedOnlineTracks.put(track.id(), track);
+			onlineAudioPlayer.playAsync(track.streamUrl(), vol, () -> mc.execute(() -> handleTrackCompleted(mc)));
+		} else if (track.soundEvent() != null) {
+			SoundEvent event = track.soundEvent().value();
+			mc.getSoundManager().updateCategoryVolume(SoundSource.MUSIC, vol);
+			this.activeSoundInstance = SimpleSoundInstance.forMusic(event);
+			mc.getSoundManager().play(this.activeSoundInstance);
+		}
 
 		if (NightfallClient.getInstance() != null && NightfallClient.getInstance().getSettingsState().musicShowOverlayToast) {
 			NightfallClient.getInstance().getNotifications().push("Now Playing", track.artist() + " - " + track.title(), true);
+		}
+	}
+
+	private void handleTrackCompleted(Minecraft mc) {
+		if (!playing || currentTrack == null) return;
+		List<MusicTrack> context = currentTrack.isOnline() ? getOnlineResults() : catalog;
+		if (context.isEmpty()) context = catalog;
+		if (repeatMode == RepeatMode.ONE) {
+			play(currentTrack);
+		} else if (repeatMode == RepeatMode.ALL || shuffle) {
+			next(context);
+		} else {
+			stop();
 		}
 	}
 
@@ -266,6 +337,23 @@ public final class MusicManager {
 		if (!playing && !paused) {
 			if (currentTrack == null && !catalog.isEmpty()) currentTrack = catalog.get(0);
 			play(currentTrack);
+			return;
+		}
+		if (currentTrack != null && currentTrack.isOnline()) {
+			if (playing) {
+				onlineAudioPlayer.pause();
+				elapsedBeforePauseMs = onlineAudioPlayer.getElapsedMs();
+				playing = false;
+				paused = true;
+			} else {
+				if (onlineAudioPlayer.isPaused()) {
+					onlineAudioPlayer.resume();
+					playing = true;
+					paused = false;
+				} else {
+					play(currentTrack);
+				}
+			}
 			return;
 		}
 		if (playing) {
@@ -286,6 +374,7 @@ public final class MusicManager {
 	}
 
 	private void stopInternal(Minecraft mc) {
+		onlineAudioPlayer.stop();
 		if (activeSoundInstance != null) {
 			mc.getSoundManager().stop(activeSoundInstance);
 			activeSoundInstance = null;
@@ -293,7 +382,9 @@ public final class MusicManager {
 	}
 
 	public void next(List<MusicTrack> contextList) {
-		List<MusicTrack> pool = (contextList == null || contextList.isEmpty()) ? catalog : contextList;
+		List<MusicTrack> pool = (contextList == null || contextList.isEmpty())
+			? (currentTrack != null && currentTrack.isOnline() && !getOnlineResults().isEmpty() ? getOnlineResults() : catalog)
+			: contextList;
 		if (pool.isEmpty()) return;
 		if (shuffle) {
 			play(pool.get(random.nextInt(pool.size())));
@@ -305,7 +396,9 @@ public final class MusicManager {
 	}
 
 	public void previous(List<MusicTrack> contextList) {
-		List<MusicTrack> pool = (contextList == null || contextList.isEmpty()) ? catalog : contextList;
+		List<MusicTrack> pool = (contextList == null || contextList.isEmpty())
+			? (currentTrack != null && currentTrack.isOnline() && !getOnlineResults().isEmpty() ? getOnlineResults() : catalog)
+			: contextList;
 		if (pool.isEmpty()) return;
 		int idx = pool.indexOf(currentTrack);
 		int prevIdx = idx <= 0 ? pool.size() - 1 : idx - 1;
@@ -314,20 +407,25 @@ public final class MusicManager {
 
 	public void tick() {
 		if (!playing || currentTrack == null) return;
+		if (currentTrack.isOnline()) {
+			String err = onlineAudioPlayer.getLastError();
+			if (err != null && !onlineAudioPlayer.isPlaying()) {
+				onlineStatus = "Playback note: " + err;
+			}
+			return;
+		}
 		Minecraft mc = Minecraft.getInstance();
 		if (activeSoundInstance != null && !mc.getSoundManager().isActive(activeSoundInstance) && getElapsedSeconds() >= 2) {
-			if (repeatMode == RepeatMode.ONE) {
-				play(currentTrack);
-			} else if (repeatMode == RepeatMode.ALL || shuffle) {
-				next(catalog);
-			} else {
-				stop();
-			}
+			handleTrackCompleted(mc);
 		}
 	}
 
 	public int getElapsedSeconds() {
 		if (currentTrack == null) return 0;
+		if (currentTrack.isOnline()) {
+			long ms = playing || paused ? onlineAudioPlayer.getElapsedMs() : 0L;
+			return (int) Math.min(currentTrack.durationSeconds(), Math.max(0L, ms / 1000L));
+		}
 		long ms = playing ? (elapsedBeforePauseMs + (System.currentTimeMillis() - playStartedMs)) : elapsedBeforePauseMs;
 		return (int) Math.min(currentTrack.durationSeconds(), Math.max(0L, ms / 1000L));
 	}
@@ -337,6 +435,7 @@ public final class MusicManager {
 		if (NightfallClient.getInstance() != null) {
 			NightfallClient.getInstance().getSettingsState().musicVolume = clamped;
 		}
+		onlineAudioPlayer.setVolume(clamped);
 		Minecraft.getInstance().getSoundManager().updateCategoryVolume(SoundSource.MUSIC, clamped);
 	}
 
@@ -360,7 +459,11 @@ public final class MusicManager {
 
 	public boolean isFavorite(String id) { return favorites.contains(id); }
 	public void toggleFavorite(String id) {
-		if (!favorites.add(id)) favorites.remove(id);
+		if (!favorites.add(id)) {
+			favorites.remove(id);
+		} else if (currentTrack != null && currentTrack.id().equals(id) && currentTrack.isOnline()) {
+			savedOnlineTracks.put(id, currentTrack);
+		}
 		saveMusicState();
 	}
 
@@ -386,9 +489,13 @@ public final class MusicManager {
 		List<String> ids = playlists.getOrDefault(name, List.of());
 		List<MusicTrack> out = new ArrayList<>();
 		for (String id : ids) {
-			for (MusicTrack t : catalog) {
-				if (t.id().equals(id)) { out.add(t); break; }
+			MusicTrack found = savedOnlineTracks.get(id);
+			if (found == null) {
+				for (MusicTrack t : catalog) {
+					if (t.id().equals(id)) { found = t; break; }
+				}
 			}
+			if (found != null) out.add(found);
 		}
 		return out;
 	}

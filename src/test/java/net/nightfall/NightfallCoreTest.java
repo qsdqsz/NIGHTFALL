@@ -6,11 +6,14 @@ import net.nightfall.client.event.EventBus;
 import net.nightfall.client.event.TickEvent;
 import net.nightfall.client.module.Category;
 import net.nightfall.client.module.ModuleStatus;
+import net.nightfall.client.music.MusicTrack;
+import net.nightfall.client.music.OnlineMusicService;
 import net.nightfall.client.setting.*;
 import net.nightfall.client.theme.ThemeManager;
 import net.nightfall.client.util.TargetingHelper;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -86,20 +89,82 @@ class NightfallCoreTest {
 	}
 
 	@Test
-	void nightfallSettingsStateResetsAndFriendListNormalizes() {
+	void nightfallSettingsStateResetsCustomizationAndFriendListNormalizes() {
 		NightfallSettingsState state = new NightfallSettingsState();
 		state.hudEnabled = false;
 		state.customCrosshair = true;
 		state.musicVolume = 0.25f;
+		state.customAccentColor = 0xFF38BDF8;
+		state.panelOpacity = 0.65f;
+		state.cornerRadius = 12;
+		state.glowIntensity = 1.75f;
+		state.rainbowAccent = true;
+		state.arrayListStyle = "Glow Box";
+		state.watermarkText = "ECLIPSE";
+
 		state.resetToDefaults();
 		assertTrue(state.hudEnabled);
 		assertFalse(state.customCrosshair);
 		assertEquals(0.72f, state.musicVolume, 0.001f);
+		assertEquals(0, state.customAccentColor);
+		assertEquals(0.94f, state.panelOpacity, 0.001f);
+		assertEquals(8, state.cornerRadius);
+		assertEquals(1.0f, state.glowIntensity, 0.001f);
+		assertFalse(state.rainbowAccent);
+		assertEquals("Right Tick", state.arrayListStyle);
+		assertEquals("NIGHTFALL", state.watermarkText);
 
 		TargetingHelper.getFriends().clear();
 		TargetingHelper.addFriend("  Notch ");
 		assertTrue(TargetingHelper.getFriends().contains("notch"));
 		TargetingHelper.removeFriend("NOTCH");
 		assertFalse(TargetingHelper.getFriends().contains("notch"));
+	}
+
+	@Test
+	void onlineMusicParsersExtractStreamsAndSkipEmptyPreviews() {
+		String deezerJson = """
+			{
+			  "data": [
+			    {
+			      "id": 101,
+			      "title": "Undress Rehearsal (Phonk)",
+			      "preview": "https://cdns-preview-e.dzcdn.net/stream/sample.mp3",
+			      "artist": { "name": "VXLTAGE" },
+			      "album": { "title": "Nightfall Phonk" }
+			    },
+			    {
+			      "id": 102,
+			      "title": "No Preview Track",
+			      "preview": "",
+			      "artist": { "name": "Nobody" }
+			    }
+			  ]
+			}
+			""";
+		List<MusicTrack> dz = OnlineMusicService.parseDeezerJson(deezerJson);
+		assertEquals(1, dz.size());
+		assertTrue(dz.get(0).isOnline());
+		assertEquals("VXLTAGE", dz.get(0).artist());
+		assertEquals("https://cdns-preview-e.dzcdn.net/stream/sample.mp3", dz.get(0).streamUrl());
+
+		String audiusJson = """
+			{
+			  "data": [
+			    {
+			      "id": "trackXYZ",
+			      "title": "Midnight Drift Phonk",
+			      "genre": "Phonk",
+			      "duration": 142,
+			      "user": { "name": "Kaito" }
+			    }
+			  ]
+			}
+			""";
+		List<MusicTrack> aud = OnlineMusicService.parseAudiusJson(audiusJson);
+		assertEquals(1, aud.size());
+		assertTrue(aud.get(0).isOnline());
+		assertEquals(142, aud.get(0).durationSeconds());
+		assertEquals("https://discoveryprovider.audius.co/v1/tracks/trackXYZ/stream?app_name=NIGHTFALL", aud.get(0).streamUrl());
 	}
 }

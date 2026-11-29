@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Crosshair, Gauge, Keyboard, Layout, Palette, RotateCcw } from 'lucide-react';
+import { Crosshair, Gauge, Keyboard, Layout, Palette, RotateCcw, Sparkles } from 'lucide-react';
 import { NightfallLogo } from './NightfallLogo';
 
 export interface PreviewSettings {
@@ -11,6 +11,13 @@ export interface PreviewSettings {
   guiScale: number;
   animations: boolean;
   themeName: 'Nightfall Midnight' | 'Obsidian Violet' | 'Amethyst Cyan' | 'Eclipse Violet';
+  accentColor: string;
+  rainbowAccent: boolean;
+  panelOpacity: number;
+  cornerRadius: number;
+  glowIntensity: number;
+  arrayListStyle: 'Right Tick' | 'Left Tick' | 'Glow Box' | 'Clean';
+  watermarkText: 'NIGHTFALL' | 'NIGHTFALL 26.3' | 'MOONLIGHT' | 'ECLIPSE';
   customCrosshair: boolean;
   crosshairShape: 'Cross' | 'Dot' | 'T-Shape';
   crosshairSize: number;
@@ -30,14 +37,15 @@ interface SettingsPanelProps {
 
 type SettingsTab =
   | 'General'
+  | 'Customization'
   | 'Performance'
   | 'Graphics'
   | 'Controls'
-  | 'Crosshair'
-  | 'Themes';
+  | 'Crosshair';
 
 const TABS: { id: SettingsTab; label: string; icon: React.ReactNode }[] = [
   { id: 'General', label: 'General', icon: <Layout className="w-4 h-4" /> },
+  { id: 'Customization', label: 'Customization', icon: <Sparkles className="w-4 h-4" /> },
   { id: 'Performance', label: 'Performance', icon: <Gauge className="w-4 h-4" /> },
   { id: 'Graphics', label: 'Graphics & HUD', icon: <Palette className="w-4 h-4" /> },
   { id: 'Controls', label: 'Keybinds', icon: <Keyboard className="w-4 h-4" /> },
@@ -152,6 +160,133 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   <option value="Amethyst Cyan">Amethyst Cyan</option>
                   <option value="Eclipse Violet">Eclipse Violet</option>
                 </select>
+              </div>
+            </>
+          )}
+
+          {activeTab === 'Customization' && (
+            <>
+              <h3 className="font-display text-base font-semibold text-white">
+                Client Looks Customization
+              </h3>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label htmlFor="custom-accent" className="block text-xs text-[#C8C0DF]">
+                    Accent Color
+                  </label>
+                  <select
+                    id="custom-accent"
+                    value={settings.accentColor}
+                    onChange={(e) => onUpdate({ accentColor: e.target.value })}
+                    className="w-full px-3 py-2 text-xs rounded-lg bg-[#0A0912] border border-[#2C1F48] text-white"
+                  >
+                    <option value="#9D4EDD">Neon Purple</option>
+                    <option value="#38BDF8">Cyan Glow</option>
+                    <option value="#F43F5E">Crimson</option>
+                    <option value="#10B981">Emerald</option>
+                    <option value="#FBBF24">Amber Gold</option>
+                    <option value="#E2E8F0">Ice White</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="custom-arraylist" className="block text-xs text-[#C8C0DF]">
+                    ArrayList Style
+                  </label>
+                  <select
+                    id="custom-arraylist"
+                    value={settings.arrayListStyle}
+                    onChange={(e) =>
+                      onUpdate({
+                        arrayListStyle: e.target.value as PreviewSettings['arrayListStyle'],
+                      })
+                    }
+                    className="w-full px-3 py-2 text-xs rounded-lg bg-[#0A0912] border border-[#2C1F48] text-white"
+                  >
+                    <option value="Right Tick">Right Tick</option>
+                    <option value="Left Tick">Left Tick</option>
+                    <option value="Glow Box">Glow Box</option>
+                    <option value="Clean">Clean</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="custom-watermark" className="block text-xs text-[#C8C0DF]">
+                  Watermark Branding
+                </label>
+                <select
+                  id="custom-watermark"
+                  value={settings.watermarkText}
+                  onChange={(e) =>
+                    onUpdate({
+                      watermarkText: e.target.value as PreviewSettings['watermarkText'],
+                    })
+                  }
+                  className="w-full px-3 py-2 text-xs rounded-lg bg-[#0A0912] border border-[#2C1F48] text-white"
+                >
+                  <option value="NIGHTFALL">NIGHTFALL</option>
+                  <option value="NIGHTFALL 26.3">NIGHTFALL 26.3</option>
+                  <option value="MOONLIGHT">MOONLIGHT</option>
+                  <option value="ECLIPSE">ECLIPSE</option>
+                </select>
+              </div>
+
+              <ToggleRow
+                label="Rainbow Accent"
+                hint="Smoothly cycles accent & border hue across panels"
+                checked={settings.rainbowAccent}
+                onChange={(v) => onUpdate({ rainbowAccent: v })}
+              />
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <label htmlFor="panel-opacity" className="text-[#C8C0DF]">Panel Opacity</label>
+                    <span className="font-mono text-[#38BDF8] tabular-nums">{settings.panelOpacity}%</span>
+                  </div>
+                  <input
+                    id="panel-opacity"
+                    type="range"
+                    min={50}
+                    max={100}
+                    value={settings.panelOpacity}
+                    onChange={(e) => onUpdate({ panelOpacity: Number(e.target.value) })}
+                    className="w-full accent-[#9D4EDD]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <label htmlFor="corner-radius" className="text-[#C8C0DF]">Corner Radius</label>
+                    <span className="font-mono text-[#38BDF8] tabular-nums">{settings.cornerRadius}px</span>
+                  </div>
+                  <input
+                    id="corner-radius"
+                    type="range"
+                    min={0}
+                    max={14}
+                    value={settings.cornerRadius}
+                    onChange={(e) => onUpdate({ cornerRadius: Number(e.target.value) })}
+                    className="w-full accent-[#9D4EDD]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex justify-between text-xs">
+                  <label htmlFor="glow-intensity" className="text-[#C8C0DF]">Glow Intensity</label>
+                  <span className="font-mono text-[#38BDF8] tabular-nums">{settings.glowIntensity}%</span>
+                </div>
+                <input
+                  id="glow-intensity"
+                  type="range"
+                  min={0}
+                  max={200}
+                  step={5}
+                  value={settings.glowIntensity}
+                  onChange={(e) => onUpdate({ glowIntensity: Number(e.target.value) })}
+                  className="w-full accent-[#9D4EDD]"
+                />
               </div>
             </>
           )}
@@ -382,69 +517,150 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           )}
         </div>
 
-        {/* Right Identity & Live Crosshair Preview */}
+        {/* Right Identity & Live Preview */}
         <div className="lg:col-span-4 p-6 bg-[#110D20] flex flex-col items-center justify-center text-center gap-4">
-          <NightfallLogo className="w-16 h-16" />
-          <div>
-            <div className="font-display text-lg font-bold tracking-wider text-white">
-              NIGHTFALL
+          {activeTab === 'Customization' ? (
+            <div className="w-full space-y-3">
+              <div className="text-xs font-medium text-[#9F96B8]">Client Look Preview</div>
+              <div
+                data-testid="look-preview-card"
+                style={{
+                  borderColor: settings.rainbowAccent ? '#38BDF8' : settings.accentColor,
+                  borderRadius: `${settings.cornerRadius}px`,
+                  opacity: settings.panelOpacity / 100,
+                  boxShadow:
+                    settings.glowIntensity > 0
+                      ? `0 0 ${Math.round(settings.glowIntensity / 8)}px ${settings.rainbowAccent ? '#C084FC' : settings.accentColor}44`
+                      : 'none',
+                  backgroundImage: settings.rainbowAccent
+                    ? 'linear-gradient(135deg, rgba(157,78,221,0.16), rgba(56,189,248,0.12), rgba(244,63,94,0.12))'
+                    : undefined,
+                }}
+                className="border bg-[#0A0912] p-4 text-left space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-display text-sm font-bold text-white">
+                    {settings.watermarkText}
+                  </span>
+                  <span
+                    className="w-3 h-3 rounded-full"
+                    style={{
+                      background: settings.rainbowAccent
+                        ? 'linear-gradient(90deg, #F43F5E, #FBBF24, #10B981, #38BDF8, #9D4EDD)'
+                        : settings.accentColor,
+                    }}
+                  />
+                </div>
+                <div className="space-y-1 font-mono text-xs text-right">
+                  <div
+                    className="px-2 py-0.5 bg-[#151026] text-white"
+                    style={{
+                      borderRight:
+                        settings.arrayListStyle === 'Right Tick' || settings.arrayListStyle === 'Glow Box'
+                          ? `2px solid ${settings.accentColor}`
+                          : undefined,
+                      borderLeft:
+                        settings.arrayListStyle === 'Left Tick'
+                          ? `2px solid ${settings.accentColor}`
+                          : undefined,
+                      borderTop:
+                        settings.arrayListStyle === 'Glow Box'
+                          ? `1px solid ${settings.accentColor}66`
+                          : undefined,
+                      borderBottom:
+                        settings.arrayListStyle === 'Glow Box'
+                          ? `1px solid ${settings.accentColor}66`
+                          : undefined,
+                    }}
+                  >
+                    KillAura
+                  </div>
+                  <div
+                    className="px-2 py-0.5 bg-[#151026] text-[#38BDF8]"
+                    style={{
+                      borderRight:
+                        settings.arrayListStyle === 'Right Tick' || settings.arrayListStyle === 'Glow Box'
+                          ? `2px solid ${settings.accentColor}`
+                          : undefined,
+                      borderLeft:
+                        settings.arrayListStyle === 'Left Tick'
+                          ? `2px solid ${settings.accentColor}`
+                          : undefined,
+                    }}
+                  >
+                    Sprint
+                  </div>
+                </div>
+              </div>
+              <div className="text-[11px] font-mono text-[#9F96B8]">
+                {settings.arrayListStyle} · {settings.panelOpacity}% · R={settings.cornerRadius}px
+              </div>
             </div>
-            <div className="text-xs text-[#9F96B8] mt-0.5">
-              {settings.themeName} · Scale {settings.guiScale.toFixed(1)}x
-            </div>
-          </div>
+          ) : (
+            <>
+              <NightfallLogo className="w-16 h-16" />
+              <div>
+                <div className="font-display text-lg font-bold tracking-wider text-white">
+                  {settings.watermarkText}
+                </div>
+                <div className="text-xs text-[#9F96B8] mt-0.5">
+                  {settings.themeName} · Scale {settings.guiScale.toFixed(1)}x
+                </div>
+              </div>
 
-          {/* Live Vector Crosshair Reticle Preview */}
-          <div
-            data-testid="crosshair-preview"
-            className="w-24 h-24 rounded-lg border border-[#2C1F48] bg-[#0A0912] flex items-center justify-center relative"
-            aria-label={`Crosshair preview ${settings.crosshairShape}`}
-          >
-            <svg viewBox="0 0 64 64" className="w-14 h-14">
-              {settings.crosshairShape === 'Dot' ? (
-                <circle
-                  cx="32"
-                  cy="32"
-                  r={Math.max(2, settings.crosshairSize * 0.6)}
-                  fill={settings.crosshairColor}
-                />
-              ) : (
-                <g fill={settings.crosshairColor}>
-                  <rect
-                    x={32 - settings.crosshairGap - settings.crosshairSize * 1.4}
-                    y={31}
-                    width={settings.crosshairSize * 1.4}
-                    height={2}
-                  />
-                  <rect
-                    x={32 + settings.crosshairGap}
-                    y={31}
-                    width={settings.crosshairSize * 1.4}
-                    height={2}
-                  />
-                  {settings.crosshairShape === 'Cross' && (
-                    <rect
-                      x={31}
-                      y={32 - settings.crosshairGap - settings.crosshairSize * 1.4}
-                      width={2}
-                      height={settings.crosshairSize * 1.4}
+              {/* Live Vector Crosshair Reticle Preview */}
+              <div
+                data-testid="crosshair-preview"
+                className="w-24 h-24 rounded-lg border border-[#2C1F48] bg-[#0A0912] flex items-center justify-center relative"
+                aria-label={`Crosshair preview ${settings.crosshairShape}`}
+              >
+                <svg viewBox="0 0 64 64" className="w-14 h-14">
+                  {settings.crosshairShape === 'Dot' ? (
+                    <circle
+                      cx="32"
+                      cy="32"
+                      r={Math.max(2, settings.crosshairSize * 0.6)}
+                      fill={settings.crosshairColor}
                     />
+                  ) : (
+                    <g fill={settings.crosshairColor}>
+                      <rect
+                        x={32 - settings.crosshairGap - settings.crosshairSize * 1.4}
+                        y={31}
+                        width={settings.crosshairSize * 1.4}
+                        height={2}
+                      />
+                      <rect
+                        x={32 + settings.crosshairGap}
+                        y={31}
+                        width={settings.crosshairSize * 1.4}
+                        height={2}
+                      />
+                      {settings.crosshairShape === 'Cross' && (
+                        <rect
+                          x={31}
+                          y={32 - settings.crosshairGap - settings.crosshairSize * 1.4}
+                          width={2}
+                          height={settings.crosshairSize * 1.4}
+                        />
+                      )}
+                      <rect
+                        x={31}
+                        y={32 + settings.crosshairGap}
+                        width={2}
+                        height={settings.crosshairSize * 1.4}
+                      />
+                    </g>
                   )}
-                  <rect
-                    x={31}
-                    y={32 + settings.crosshairGap}
-                    width={2}
-                    height={settings.crosshairSize * 1.4}
-                  />
-                </g>
-              )}
-            </svg>
-          </div>
-          <div className="text-[11px] font-mono text-[#9F96B8]">
-            {settings.customCrosshair
-              ? `${settings.crosshairShape} · ${settings.crosshairSize}px`
-              : 'Vanilla Crosshair'}
-          </div>
+                </svg>
+              </div>
+              <div className="text-[11px] font-mono text-[#9F96B8]">
+                {settings.customCrosshair
+                  ? `${settings.crosshairShape} · ${settings.crosshairSize}px`
+                  : 'Vanilla Crosshair'}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </section>

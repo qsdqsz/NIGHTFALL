@@ -18,15 +18,16 @@
    - Live search bar, per-module descriptions, honest status indicators (`Implemented`, `Server-Dependent`, `Partial`, `Unavailable`), toggles, sliders, mode selectors, color pickers, strings, and keybind capture.
 2. **Asterisk (`*`) — Lunar-Inspired Settings & HUD Layout Editor**
    - Layout-agnostic listener supporting both `KEY_MULTIPLY` (numpad `*`) and typed `*` characters (`Shift+8` on US/ISO keyboards), plus configurable shortcut key in `Controls & Keybinds`.
-   - Tabs for General, Performance (including unfocused FPS cap), Graphics (animations, glow, custom GUI scale), Controls & Keybinds, HUD Customization, Interactive HUD Layout Editor (drag-and-drop & right-click toggles), Crosshair Editor, Themes, Notifications, Music Settings, Module Visibility, and JSON Profiles.
-3. **M (`M`) — In-Game Music Player**
-   - Dark black & neon-purple player with search bar, categories (`Minecraft Original Soundtrack`, `C418`, `Minecraft Volume Alpha`, `Minecraft Volume Beta`, `Minecraft music discs`, `Lena Raine`, `Aaron Cherof`, `Minecraft background music`, `Favorites`), procedural album artwork, Now Playing banner, Play/Pause, Stop, Next/Prev, Shuffle, Repeat (`OFF`/`ALL`/`ONE`), Volume slider, progress bar, playlists, and favorites saved to `config/nightfall/music.json`.
+   - Tabs for General, **Customization** (Accent Color, Rainbow Accent, Panel Opacity, Corner Radius, Glow Intensity, ArrayList Style, Watermark Branding, Font Style), Performance (including unfocused FPS cap), Graphics, Controls, HUD & Crosshair, Interactive HUD Layout Editor, Music Settings, and Profiles & Mods.
+3. **M (`M`) — In-Game Music Player (Minecraft OST + Online Search)**
+   - Dark black & neon-purple player with search bar, categories (`Minecraft Original Soundtrack`, `C418`, `Minecraft Volume Alpha`, `Minecraft Volume Beta`, `Minecraft music discs`, `Lena Raine`, `Aaron Cherof`, `Minecraft background music`, `Favorites`, and **`Online Search`**), procedural album artwork, Now Playing banner, Play/Pause, Stop, Next/Prev, Shuffle, Repeat (`OFF`/`ALL`/`ONE`), Volume slider, progress bar, playlists, and favorites saved to `config/nightfall/music.json`.
 
 ### Music Playback & Licensing Transparency
 
-NIGHTFALL **does not bundle copyrighted `.ogg` or `.mp3` audio files**. All playback uses Minecraft's official local `SoundEvents` installed on the user's machine:
-- **Exact Individual Tracks**: All listed Minecraft music discs (`SoundEvents.MUSIC_DISC_*` including *Pigstep*, *otherside*, *Creator*, *Relic*, *Precipice*, *Cat*, *Blocks*, *Stal*, *Wait*, etc.), plus `MUSIC_DRAGON`, `MUSIC_END`, `MUSIC_CREDITS`, and `MUSIC_BIOME_DEEP_DARK`.
-- **SoundEvent OST Pools**: Background OST entries (*Sweden*, *Mice On Venus*, *Aria Math*, *Rubedo*, *Infinite Amethyst*, etc.) trigger their matching Minecraft game music pool (`MUSIC_GAME`, `MUSIC_CREATIVE`, `MUSIC_MENU`, or biome pool). Vanilla Minecraft groups those background tracks into randomized pools rather than exposing per-song individual `SoundEvent` keys without modifying asset JSONs.
+NIGHTFALL **does not bundle copyrighted `.ogg` or `.mp3` audio files**:
+- **Online Music Search**: The `Online Search` tab queries **Audius** (full-length creator MP3 streams) and **Deezer** (official 30-second MP3 previews) directly over HTTPS and decodes MP3 audio in-game via bundled JLayer (`javazoom:jlayer`).
+- **Exact Individual Local Tracks**: All listed Minecraft music discs (`SoundEvents.MUSIC_DISC_*` including *Pigstep*, *otherside*, *Creator*, *Relic*, *Precipice*, *Cat*, *Blocks*, *Stal*, *Wait*, etc.), plus `MUSIC_DRAGON`, `MUSIC_END`, `MUSIC_CREDITS`, and `MUSIC_BIOME_DEEP_DARK` play via local `SoundEvents`.
+- **SoundEvent OST Pools**: Background OST entries (*Sweden*, *Mice On Venus*, *Aria Math*, *Rubedo*, *Infinite Amethyst*, etc.) trigger their matching Minecraft game music pool (`MUSIC_GAME`, `MUSIC_CREATIVE`, `MUSIC_MENU`, or biome pool).
 
 ## Prism Launcher Installation
 

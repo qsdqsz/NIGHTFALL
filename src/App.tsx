@@ -10,6 +10,7 @@ import {
   MUSIC_CATALOG,
   MusicTrackItem,
   NIGHTFALL_MODULES,
+  searchOnlineTracks,
 } from './utils/nightfallData';
 
 type WorkspaceSurface = 'clickgui' | 'settings' | 'music';
@@ -23,6 +24,13 @@ const DEFAULT_SETTINGS: PreviewSettings = {
   guiScale: 1.0,
   animations: true,
   themeName: 'Nightfall Midnight',
+  accentColor: '#9D4EDD',
+  rainbowAccent: false,
+  panelOpacity: 92,
+  cornerRadius: 10,
+  glowIntensity: 100,
+  arrayListStyle: 'Right Tick',
+  watermarkText: 'NIGHTFALL',
   customCrosshair: true,
   crosshairShape: 'Cross',
   crosshairSize: 5,
@@ -61,8 +69,12 @@ export default function App() {
   const [favorites, setFavorites] = useState<Set<string>>(
     () => new Set(['c418_sweden', 'c418_mice_on_venus', 'disc_pigstep'])
   );
+  const [onlineResults, setOnlineResults] = useState<MusicTrackItem[]>([]);
+  const [isSearchingOnline, setIsSearchingOnline] = useState(false);
+  const [onlineStatus, setOnlineStatus] = useState('');
 
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const onlineAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const playSoftPreviewTone = (freq = 440) => {
     try {
@@ -103,10 +115,21 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Advance playback scrubber smoothly when playing in simulator
+  // Sync volume with HTML5 Audio element for online streams
+  useEffect(() => {
+    if (onlineAudioRef.current) {
+      onlineAudioRef.current.volume = Math.max(0, Math.min(1, volume / 100));
+    }
+  }, [volume]);
+
+  // Advance playback scrubber smoothly when playing in simulator (offline tracks use timer; online tracks sync to HTMLAudioElement)
   useEffect(() => {
     if (!isPlaying) return;
     const timer = window.setInterval(() => {
+      if (currentTrack.streamUrl && onlineAudioRef.current && !onlineAudioRef.current.paused) {
+        setElapsedSec(Math.floor(onlineAudioRef.current.currentTime));
+        return;
+      }
       setElapsedSec((prev) => {
         if (prev + 1 >= currentTrack.durationSec) {
           return 0;
@@ -123,24 +146,75 @@ export default function App() {
   );
 
   const selectTrack = (track: MusicTrackItem) => {
+    if (onlineAudioRef.current) {
+      onlineAudioRef.current.pause();
+      onlineAudioRef.current.src = '';
+      onlineAudioRef.current = null;
+    }
+
     setCurrentTrack(track);
     setElapsedSec(0);
     setIsPlaying(true);
-    playSoftPreviewTone(track.exactTrack ? 523.25 : 440);
+
+    if (track.streamUrl) {
+      const audio = new Audio(track.streamUrl);
+      audio.volume = Math.max(0, Math.min(1, volume / 100));
+      audio.onended = () => {
+        if (repeatMode === 'ONE') {
+          audio.currentTime = 0;
+          void audio.play().catch(() => {});
+        } else {
+          setIsPlaying(false);
+        }
+      };
+      audio.onerror = () => {
+        setOnlineStatus(`Stream failed for "${track.title}". Try another result.`);
+        setIsPlaying(false);
+      };
+      onlineAudioRef.current = audio;
+      void audio.play().catch(() => {
+        setIsPlaying(false);
+      });
+    } else {
+      playSoftPreviewTone(track.exactTrack ? 523.25 : 440);
+    }
   };
 
+  const handleSearchOnline = async (query: string) => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setOnlineStatus('Type a song name first (e.g. undress rehearsal phonk).');
+      return;
+    }
+    setIsSearchingOnline(true);
+    setOnlineStatus(`Searching online for "${trimmed}"...`);
+    try {
+      const results = await searchOnlineTracks(trimmed);
+      setOnlineResults(results);
+      setOnlineStatus(
+        results.length === 0
+          ? `No online streams found for "${trimmed}".`
+          : `Found ${results.length} online ${results.length === 1 ? 'track' : 'tracks'} for "${trimmed}". Click any track to play.`
+      );
+    } finally {
+      setIsSearchingOnline(false);
+    }
+  };
+
+  const activeQueue = currentTrack.streamUrl && onlineResults.length > 0 ? onlineResults : MUSIC_CATALOG;
+
   const nextTrack = () => {
-    const idx = MUSIC_CATALOG.findIndex((t) => t.id === currentTrack.id);
+    const idx = activeQueue.findIndex((t) => t.id === currentTrack.id);
     const nextIdx = shuffle
-      ? Math.floor(Math.random() * MUSIC_CATALOG.length)
-      : (idx + 1) % MUSIC_CATALOG.length;
-    selectTrack(MUSIC_CATALOG[nextIdx]);
+      ? Math.floor(Math.random() * activeQueue.length)
+      : (idx + 1) % activeQueue.length;
+    selectTrack(activeQueue[nextIdx]);
   };
 
   const prevTrack = () => {
-    const idx = MUSIC_CATALOG.findIndex((t) => t.id === currentTrack.id);
-    const prevIdx = idx <= 0 ? MUSIC_CATALOG.length - 1 : idx - 1;
-    selectTrack(MUSIC_CATALOG[prevIdx]);
+    const idx = activeQueue.findIndex((t) => t.id === currentTrack.id);
+    const prevIdx = idx <= 0 ? activeQueue.length - 1 : idx - 1;
+    selectTrack(activeQueue[prevIdx]);
   };
 
   return (
@@ -255,7 +329,7 @@ export default function App() {
                   </div>
                   <div className="flex items-center justify-between py-2 border-b border-[#22193A]">
                     <span className="text-[#E2D9F3] font-medium">
-                      Minecraft OST & Disc Player
+                      Music Player (Minecraft OST &amp; Online Search)
                     </span>
                     <span className="font-mono text-[#38BDF8]">M</span>
                   </div>
@@ -269,7 +343,7 @@ export default function App() {
               </div>
 
               <div className="text-xs text-[#9F96B8] leading-relaxed tabular-nums">
-                Active preview state: {activeCount} modules enabled · Build package 388 KB · No bundled copyrighted audio or anti-cheat bypasses.
+                Active preview state: {activeCount} modules enabled · Build package 534 KB · No bundled copyrighted audio or anti-cheat bypasses.
               </div>
             </div>
           </div>
@@ -337,6 +411,10 @@ export default function App() {
                 enabledMap={enabledMap}
                 rangeMap={rangeMap}
                 modeMap={modeMap}
+                accentColor={settings.accentColor}
+                cornerRadius={settings.cornerRadius}
+                panelOpacity={settings.panelOpacity}
+                watermarkText={settings.watermarkText}
                 onToggleModule={(id) =>
                   setEnabledMap((prev) => ({ ...prev, [id]: !prev[id] }))
                 }
@@ -368,15 +446,31 @@ export default function App() {
                 volume={volume}
                 elapsedSec={elapsedSec}
                 favorites={favorites}
+                onlineResults={onlineResults}
+                isSearchingOnline={isSearchingOnline}
+                onlineStatus={onlineStatus}
+                onSearchOnline={handleSearchOnline}
                 onSelectTrack={selectTrack}
                 onTogglePlay={() => {
                   const next = !isPlaying;
                   setIsPlaying(next);
-                  if (next) playSoftPreviewTone(440);
+                  if (currentTrack.streamUrl && onlineAudioRef.current) {
+                    if (next) {
+                      void onlineAudioRef.current.play().catch(() => {});
+                    } else {
+                      onlineAudioRef.current.pause();
+                    }
+                  } else if (next) {
+                    playSoftPreviewTone(440);
+                  }
                 }}
                 onStop={() => {
                   setIsPlaying(false);
                   setElapsedSec(0);
+                  if (onlineAudioRef.current) {
+                    onlineAudioRef.current.pause();
+                    onlineAudioRef.current.currentTime = 0;
+                  }
                 }}
                 onNext={nextTrack}
                 onPrev={prevTrack}
@@ -387,7 +481,12 @@ export default function App() {
                   )
                 }
                 onVolumeChange={setVolume}
-                onSeek={setElapsedSec}
+                onSeek={(sec) => {
+                  setElapsedSec(sec);
+                  if (onlineAudioRef.current && Number.isFinite(onlineAudioRef.current.duration)) {
+                    onlineAudioRef.current.currentTime = sec;
+                  }
+                }}
                 onToggleFavorite={(id) =>
                   setFavorites((prev) => {
                     const next = new Set(prev);
@@ -435,17 +534,17 @@ export default function App() {
 
           <div className="lg:col-span-5 rounded-xl border border-[#2C1F48] bg-[#120E21] p-6 space-y-3">
             <h2 className="font-display text-xl font-semibold text-white">
-              Music Source &amp; Licensing Note
+              Music Playback &amp; Online Streaming
             </h2>
             <p className="text-sm text-[#C8C0DF] leading-relaxed">
-              NIGHTFALL never bundles copyrighted audio files or streams external browsers. Inside Minecraft, the player invokes your local game&apos;s built-in <span className="font-mono text-[#38BDF8]">SoundEvents</span>:
+              NIGHTFALL never bundles copyrighted audio files inside the JAR. You get both local Minecraft audio and live online song search inside Minecraft:
             </p>
             <ul className="space-y-2 text-xs text-[#A79EC2] leading-relaxed">
               <li>
-                <strong className="text-white">Exact Discs &amp; End Tracks:</strong> Every music disc (<span className="font-mono">MUSIC_DISC_*</span>) plus Dragon, End, Credits, and Deep Dark play their exact individual local track.
+                <strong className="text-white">Online Search Tab:</strong> Queries Audius public full-length MP3 creator streams and official 30s song previews (decoded directly in Java via bundled JLayer).
               </li>
               <li>
-                <strong className="text-white">Background OST Pools:</strong> Entries like Sweden, Mice On Venus, Aria Math, and Rubedo trigger Minecraft&apos;s corresponding <span className="font-mono">MUSIC_GAME</span> / <span className="font-mono">MUSIC_CREATIVE</span> / biome pools.
+                <strong className="text-white">Local Minecraft OST &amp; Discs:</strong> Discs (<span className="font-mono">MUSIC_DISC_*</span>), Dragon, End, and OST pools invoke your local game&apos;s built-in <span className="font-mono">SoundEvents</span>.
               </li>
             </ul>
           </div>

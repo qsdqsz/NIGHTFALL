@@ -128,7 +128,7 @@ public final class HudManager {
 			LocalPlayer player = mc.player;
 			int ping = resolvePing(mc, player);
 			StringBuilder line1 = new StringBuilder();
-			if (cfg.showWatermark) line1.append("NIGHTFALL");
+			if (cfg.showWatermark) line1.append(cfg.watermarkText);
 			if (cfg.showFps) {
 				if (!line1.isEmpty()) line1.append("  |  ");
 				line1.append("FPS: ").append(mc.getFps());
@@ -187,6 +187,7 @@ public final class HudManager {
 			int baseX = arr.x < 0 ? sw - 8 : arr.x + arr.width;
 			int y = arr.y;
 			int maxW = 60;
+			String style = cfg.arrayListStyle != null ? cfg.arrayListStyle : "Right Tick";
 			for (int i = 0; i < Math.min(enabled.size(), 18); i++) {
 				Module m = enabled.get(i);
 				String tag = m.getHudTag();
@@ -194,8 +195,16 @@ public final class HudManager {
 				int tw = font.width(text);
 				maxW = Math.max(maxW, tw + 10);
 				int rx = baseX - tw - 10;
-				g.fill(rx, y, baseX, y + 12, RenderUtils.withAlpha(theme.background(), 175));
-				g.fill(baseX - 2, y, baseX, y + 12, theme.accent());
+				g.fill(rx, y, baseX, y + 12, RenderUtils.withAlpha(theme.background(), Math.round(185 * cfg.panelOpacity)));
+				if ("Left Tick".equals(style)) {
+					g.fill(rx, y, rx + 2, y + 12, theme.accent());
+				} else if ("Glow Box".equals(style)) {
+					g.horizontalLine(rx, baseX - 1, y, RenderUtils.withAlpha(theme.accent(), 140));
+					g.horizontalLine(rx, baseX - 1, y + 11, RenderUtils.withAlpha(theme.accent(), 140));
+					g.fill(baseX - 2, y, baseX, y + 12, theme.accent());
+				} else if ("Right Tick".equals(style)) {
+					g.fill(baseX - 2, y, baseX, y + 12, theme.accent());
+				}
 				g.text(font, m.getName(), rx + 4, y + 2, theme.textPrimary(), false);
 				if (!tag.isEmpty()) {
 					g.text(font, tag, rx + 4 + font.width(m.getName() + " "), y + 2, theme.cyanAccent(), false);
@@ -394,8 +403,11 @@ public final class HudManager {
 	}
 
 	private void drawPanel(GuiGraphicsExtractor g, int x, int y, int w, int h, ThemeManager.ThemePreset theme) {
-		RenderUtils.drawRoundedRect(g, x, y, w, h, 5, RenderUtils.withAlpha(theme.panel(), 210));
-		RenderUtils.drawRoundedOutline(g, x, y, w, h, 5, RenderUtils.withAlpha(theme.accent(), 165));
+		NightfallSettingsState cfg = NightfallClient.getInstance().getSettingsState();
+		int radius = Math.max(0, Math.min(8, cfg.cornerRadius / 2));
+		int alpha = Math.max(80, Math.min(245, Math.round(215 * cfg.panelOpacity)));
+		RenderUtils.drawRoundedRect(g, x, y, w, h, radius, RenderUtils.withAlpha(theme.panel(), alpha));
+		RenderUtils.drawRoundedOutline(g, x, y, w, h, radius, RenderUtils.withAlpha(theme.accent(), 165));
 	}
 
 	private int resolveX(HudWidget w, int sw) {

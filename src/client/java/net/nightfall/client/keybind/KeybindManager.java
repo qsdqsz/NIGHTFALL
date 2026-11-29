@@ -46,7 +46,7 @@ public final class KeybindManager {
 	public void onKeyPress(int keyCode, int action, int modifiers) {
 		if (action != InputConstants.PRESS || keyCode <= 0) return;
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.gui.screen() != null) return;
+		if (mc == null || mc.gui == null || mc.gui.screen() != null) return;
 
 		NightfallClient client = NightfallClient.getInstance();
 		if (client == null) return;
@@ -64,17 +64,19 @@ public final class KeybindManager {
 			return;
 		}
 
-		for (Module m : client.getModuleManager().getModules()) {
-			if (m.getKeyCode() == keyCode) {
-				m.toggle();
+		mc.execute(() -> {
+			for (Module m : client.getModuleManager().getModules()) {
+				if (m.getKeyCode() == keyCode) {
+					m.toggle();
+				}
 			}
-		}
+		});
 	}
 
 	public void onCharTyped(int codepoint) {
 		if (!listenAsteriskChar || codepoint != '*') return;
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.gui.screen() != null) return;
+		if (mc == null || mc.gui == null || mc.gui.screen() != null) return;
 		NightfallClient client = NightfallClient.getInstance();
 		if (client != null) {
 			client.openSettingsScreen();
