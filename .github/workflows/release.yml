@@ -33,21 +33,23 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Build and test NIGHTFALL Fabric JAR
-        run: ./gradlew build test --no-daemon
+      - name: Build and test NIGHTFALL + Pathfinder Fabric JARs
+        run: ./gradlew build test :pathfinder:build :pathfinder:test --no-daemon
 
-      - name: Create GitHub Release and attach JAR
+      - name: Create GitHub Release and attach JARs
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           MOD_JAR=$(find build/libs -maxdepth 1 -type f -name 'nightfall-*.jar' ! -name '*-sources.jar' | head -n 1)
-          if [ -z "$MOD_JAR" ]; then
-            echo "ERROR: Built nightfall-*.jar not found in build/libs"
+          PATHFINDER_JAR=$(find pathfinder/build/libs -maxdepth 1 -type f -name 'nightfall-pathfinder-*.jar' ! -name '*-sources.jar' | head -n 1)
+          if [ -z "$MOD_JAR" ] || [ -z "$PATHFINDER_JAR" ]; then
+            echo "ERROR: Built mod JARs missing (MOD_JAR=$MOD_JAR PATHFINDER_JAR=$PATHFINDER_JAR)"
             exit 1
           fi
-          gh release create "$TAG_NAME" "$MOD_JAR" \
+          gh release create "$TAG_NAME" "$MOD_JAR" "$PATHFINDER_JAR" \
             --title "NIGHTFALL $TAG_NAME (Minecraft 26.3 Fabric)" \
-            --notes "Installable NIGHTFALL Fabric mod JAR for Minecraft Java 26.3 (Fabric Loader 0.20.1, Fabric API 0.166.2+26.3, Java 25)." \
+            --notes "Installable NIGHTFALL client mod + standalone NIGHTFALL Pathfinder addon JARs for Minecraft Java 26.3 (Fabric Loader 0.20.1, Fabric API 0.166.2+26.3, Java 25)." \
             --verify-tag=false || \
-          gh release upload "$TAG_NAME" "$MOD_JAR" --clobber
+          gh release upload "$TAG_NAME" "$MOD_JAR" "$PATHFINDER_JAR" --clobber
+

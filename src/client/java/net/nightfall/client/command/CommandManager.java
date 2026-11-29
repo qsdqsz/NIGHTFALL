@@ -28,7 +28,12 @@ public final class CommandManager {
 		if (client == null) return false;
 
 		switch (cmd) {
-			case "help" -> printChat("NIGHTFALL Commands: .help, .toggle <mod>, .bind <mod> <key>, .friend <add|remove|list> <name>, .profile <save|load|list> <name>, .music <play|pause|stop|next|search> [q], .panic");
+			case "help" -> {
+				printChat("NIGHTFALL Commands: .help, .toggle <mod>, .bind <mod> <key>, .friend <add|remove|list> <name>, .profile <save|load|list> <name>, .music <play|pause|stop|next|search> [q], .panic");
+				if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("nightfall_pathfinder")) {
+					printChat("Pathfinder Addon: .goto <x y z|x z>, .mine <block>, .follow <target>, .tunnel [len], .farm, .explore, .waypoint, .b help, .stop");
+				}
+			}
 			case "toggle", "t" -> {
 				if (parts.length < 2) {
 					printChat("Usage: .toggle <module name>");

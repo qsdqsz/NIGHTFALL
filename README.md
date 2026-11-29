@@ -4,8 +4,9 @@
 
 ## Built Artifacts
 
-- **Installable Fabric JAR**: `build/libs/nightfall-1.0.0.jar` (also served from `public/downloads/nightfall-1.0.0.jar`)
-- **Mod ID**: `nightfall`
+- **Main Client Fabric JAR**: `build/libs/nightfall-1.0.0.jar` (`public/downloads/nightfall-1.0.0.jar`)
+- **External Pathfinder Addon JAR**: `pathfinder/build/libs/nightfall-pathfinder-1.0.0.jar` (`public/downloads/nightfall-pathfinder-1.0.0.jar`)
+- **Mod IDs**: `nightfall` + standalone `nightfall_pathfinder`
 - **Target Minecraft**: `26.3`
 - **Fabric Loader**: `>=0.20.1`
 - **Fabric API**: `>=0.166.2+26.3`
@@ -29,13 +30,24 @@ NIGHTFALL **does not bundle copyrighted `.ogg` or `.mp3` audio files**:
 - **Exact Individual Local Tracks**: All listed Minecraft music discs (`SoundEvents.MUSIC_DISC_*` including *Pigstep*, *otherside*, *Creator*, *Relic*, *Precipice*, *Cat*, *Blocks*, *Stal*, *Wait*, etc.), plus `MUSIC_DRAGON`, `MUSIC_END`, `MUSIC_CREDITS`, and `MUSIC_BIOME_DEEP_DARK` play via local `SoundEvents`.
 - **SoundEvent OST Pools**: Background OST entries (*Sweden*, *Mice On Venus*, *Aria Math*, *Rubedo*, *Infinite Amethyst*, etc.) trigger their matching Minecraft game music pool (`MUSIC_GAME`, `MUSIC_CREATIVE`, `MUSIC_MENU`, or biome pool).
 
+## External Mod: NIGHTFALL Pathfinder (`nightfall-pathfinder-1.0.0.jar`)
+
+A standalone Baritone-style 3D A* pathfinding & automation Fabric mod (`nightfall_pathfinder`) that works **by itself** (only Fabric API required) or alongside **NIGHTFALL**:
+- **`.goto <x> <y> <z>` / `.goto <x> <z>` / `.b goto ...`**: 3D A* navigation with jumping, safe drops, parkour gaps, lava avoidance, obstacle breaking, and 3D path gizmos. Supports `~` relative coordinates and saved waypoint names.
+- **`.mine <block>` / `.b mine diamond_ore`**: Scans nearby loaded chunks, walks to matching ores/blocks, selects the fastest hotbar tool, and mines automatically.
+- **`.follow <player|mob>`**: Follows matching players or entities dynamically.
+- **`.tunnel [length]` / `.farm` / `.explore`**: Straight 1x2 mining with lava/drop safety stops, mature crop harvesting, and outward exploration.
+- **`.waypoint <add|goto|remove|list> [name]`**: Persistent JSON waypoints (`config/nightfall-pathfinder/config.json`).
+- **`.set <sprint|break|parkour|render|prefix> <value>`**: Live settings (`#` prefix works as an alternative to `.` as well).
+- **`.pause` / `.resume` / `.stop` / `.cancel`**: Full task control + top-center HUD progress bar while running.
+
 ## Prism Launcher Installation
 
 1. Open **Prism Launcher** and click **Add Instance**.
 2. Select **Minecraft 26.3** and choose **Fabric Loader 0.20.1**.
 3. Under **Edit → Settings → Java**, ensure **Java 25** is selected.
-4. Under **Edit → Mods**, add **Fabric API `0.166.2+26.3`** and **`nightfall-1.0.0.jar`**.
-5. Launch the instance and press **Right Shift**, **`*`**, or **`M`** in-game (or on supported menu screens).
+4. Under **Edit → Mods**, add **Fabric API `0.166.2+26.3`**, **`nightfall-1.0.0.jar`**, and optionally **`nightfall-pathfinder-1.0.0.jar`** (works standalone too).
+5. Launch the instance and press **Right Shift**, **`*`**, **`M`**, or type `.b help` in chat.
 
 ## Chat Commands
 
@@ -51,12 +63,13 @@ When `Chat Commands` (in `Misc`) is enabled, messages starting with `.` run clie
 ## Building From Source
 
 ```bash
-JAVA_HOME=/opt/jdk-25 ./gradlew build test --no-daemon
+JAVA_HOME=/opt/jdk-25 ./gradlew build test :pathfinder:build :pathfinder:test --no-daemon
 ```
 
 ## GitHub Releases
 
-This repository includes `.github/workflows/release.yml` to build and attach `nightfall-1.0.0.jar` directly to GitHub Releases:
+This repository includes `.github/workflows/release.yml` to build and attach both `nightfall-1.0.0.jar` and `nightfall-pathfinder-1.0.0.jar` directly to GitHub Releases:
 - **Automatic release**: Push a version tag (`git tag v1.0.0 && git push origin v1.0.0`), or trigger **Actions → Release NIGHTFALL Fabric JAR → Run workflow**.
-- **Manual upload**: Download `public/downloads/nightfall-1.0.0.jar` (or `build/libs/nightfall-1.0.0.jar`) and attach it to a new release on GitHub (`Releases → Draft a new release`).
+- **Manual upload**: Attach both JARs from `public/downloads/` to a new GitHub Release.
+
 

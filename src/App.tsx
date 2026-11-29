@@ -290,20 +290,28 @@ export default function App() {
                 Built natively on Mojang mappings for Minecraft 26.3 with Prism Launcher compatibility. Features a full 156-module ClickGUI, Lunar-inspired Settings with a movable HUD editor, and an in-game Minecraft OST & Music Disc player.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 <a
                   href="/downloads/nightfall-1.0.0.jar"
                   download="nightfall-1.0.0.jar"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#9D4EDD] text-white text-sm font-semibold hover:bg-[#8A3CD0] transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#9D4EDD] text-white text-sm font-semibold hover:bg-[#8A3CD0] transition-colors whitespace-nowrap shrink-0"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Download nightfall-1.0.0.jar</span>
+                  <span>nightfall-1.0.0.jar</span>
+                </a>
+                <a
+                  href="/downloads/nightfall-pathfinder-1.0.0.jar"
+                  download="nightfall-pathfinder-1.0.0.jar"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#38BDF8]/40 bg-[#120E21] text-[#38BDF8] text-sm font-semibold hover:bg-[#191430] transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Pathfinder JAR</span>
                 </a>
                 <a
                   href="#install"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-[#3B2660] bg-[#120E21] text-[#E9D5FF] text-sm font-medium hover:bg-[#1A1430] transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-[#3B2660] bg-[#120E21] text-[#E9D5FF] text-sm font-medium hover:bg-[#1A1430] transition-colors whitespace-nowrap shrink-0"
                 >
-                  Prism Launcher Setup
+                  Setup Guide
                 </a>
               </div>
             </div>
@@ -335,15 +343,15 @@ export default function App() {
                   </div>
                   <div className="flex items-center justify-between py-2">
                     <span className="text-[#E2D9F3] font-medium">
-                      Client Chat Commands
+                      Client &amp; Pathfinder CLI
                     </span>
-                    <span className="font-mono text-[#C77DFF]">.help / .toggle</span>
+                    <span className="font-mono text-[#C77DFF]">.help · .goto · .mine · .b</span>
                   </div>
                 </div>
               </div>
 
               <div className="text-xs text-[#9F96B8] leading-relaxed tabular-nums">
-                Active preview state: {activeCount} modules enabled · Build package 534 KB · No bundled copyrighted audio or anti-cheat bypasses.
+                Active preview state: {activeCount} modules enabled · Main JAR 537 KB · Pathfinder JAR 46 KB
               </div>
             </div>
           </div>
@@ -524,12 +532,30 @@ export default function App() {
                 Set the instance runtime to <strong className="text-white">Java 25</strong> (Eclipse Temurin 25 or equivalent JDK 25).
               </li>
               <li>
-                Download <span className="font-mono text-[#E9D5FF]">Fabric API 0.166.2+26.3</span> and <a href="/downloads/nightfall-1.0.0.jar" download="nightfall-1.0.0.jar" className="underline text-[#C77DFF] hover:text-white">nightfall-1.0.0.jar</a> into the instance <span className="font-mono">mods/</span> folder.
+                Drop <span className="font-mono text-[#E9D5FF]">Fabric API 0.166.2+26.3</span>, <a href="/downloads/nightfall-1.0.0.jar" download="nightfall-1.0.0.jar" className="underline text-[#C77DFF] hover:text-white">nightfall-1.0.0.jar</a>, and optionally the standalone <a href="/downloads/nightfall-pathfinder-1.0.0.jar" download="nightfall-pathfinder-1.0.0.jar" className="underline text-[#38BDF8] hover:text-white">nightfall-pathfinder-1.0.0.jar</a> into <span className="font-mono">mods/</span>.
               </li>
               <li>
-                Launch Minecraft and press <span className="font-mono text-[#38BDF8]">Right Shift</span> for ClickGUI, <span className="font-mono text-[#38BDF8]">*</span> for Settings &amp; HUD Editor, or <span className="font-mono text-[#38BDF8]">M</span> for the Music Player.
+                Launch Minecraft and press <span className="font-mono text-[#38BDF8]">Right Shift</span> (ClickGUI), <span className="font-mono text-[#38BDF8]">*</span> (Settings &amp; HUD), <span className="font-mono text-[#38BDF8]">M</span> (Music), or type <span className="font-mono text-[#38BDF8]">.b help</span> in chat.
               </li>
             </ol>
+
+            <div className="pt-3 border-t border-[#241A3B] space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-display text-sm font-semibold text-white">
+                  External Pathfinder Mod (<span className="font-mono text-[#38BDF8]">nightfall-pathfinder-1.0.0.jar</span>)
+                </h3>
+                <a
+                  href="/downloads/nightfall-pathfinder-1.0.0.jar"
+                  download="nightfall-pathfinder-1.0.0.jar"
+                  className="text-xs font-mono text-[#38BDF8] hover:underline"
+                >
+                  Download standalone JAR →
+                </a>
+              </div>
+              <p className="text-xs text-[#A79EC2] leading-relaxed">
+                Runs standalone with only Fabric API or alongside NIGHTFALL. Uses 3D A* pathfinding, 3D Gizmo path previews, and <span className="font-mono text-[#E9D5FF]">.</span> / <span className="font-mono text-[#E9D5FF]">#</span> chat commands: <span className="font-mono text-[#C77DFF]">.goto x y z</span>, <span className="font-mono text-[#C77DFF]">.mine diamond_ore</span>, <span className="font-mono text-[#C77DFF]">.follow player</span>, <span className="font-mono text-[#C77DFF]">.tunnel</span>, <span className="font-mono text-[#C77DFF]">.farm</span>, <span className="font-mono text-[#C77DFF]">.explore</span>, <span className="font-mono text-[#C77DFF]">.waypoint add home</span>, <span className="font-mono text-[#C77DFF]">.pause</span>, and <span className="font-mono text-[#C77DFF]">.stop</span>.
+              </p>
+            </div>
           </div>
 
           <div className="lg:col-span-5 rounded-xl border border-[#2C1F48] bg-[#120E21] p-6 space-y-3">
