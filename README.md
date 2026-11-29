@@ -53,3 +53,10 @@ When `Chat Commands` (in `Misc`) is enabled, messages starting with `.` run clie
 ```bash
 JAVA_HOME=/opt/jdk-25 ./gradlew build test --no-daemon
 ```
+
+## GitHub Releases
+
+This repository includes `.github/workflows/release.yml` to build and attach `nightfall-1.0.0.jar` directly to GitHub Releases:
+- **Automatic release**: Push a version tag (`git tag v1.0.0 && git push origin v1.0.0`), or trigger **Actions → Release NIGHTFALL Fabric JAR → Run workflow**.
+- **Manual upload**: Download `public/downloads/nightfall-1.0.0.jar` (or `build/libs/nightfall-1.0.0.jar`) and attach it to a new release on GitHub (`Releases → Draft a new release`).
+
